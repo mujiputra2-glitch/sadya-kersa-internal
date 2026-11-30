@@ -913,7 +913,7 @@ function logoutLocal(msg) {
   SKA.pack = null; SKA.packing = false; SKA.dataAt = 0; store('skx_pack', null); store('skx_home_at', null);
   SKA.cust = null; SKA.custD = null; SKA.files = null; SKA.proses = null; SKA.sjf = null; SKA.ship = null; SKA.prosesTab = 'order'; SKA.prosesFilter = 'all'; SKA.belOpen = {}; SKA.belf = null;
   SKA.ofLoading = false; SKA.custLoading = false; SKA.filesLoading = false; SKA.prosesLoading = false; SKA.aInvLoading = ''; SKA.custDLoading = '';
-  SKA.sign = null; SKA.signAt = 0; SKA.signPick = {}; SKA.signDo = null; SKA.signAsked = 0; SKA.signN = null;
+  SKA.sign = null; SKA.signAt = 0; SKA.signPick = {}; SKA.signDo = null; SKA.infoDo = null; SKA.signAsked = 0; SKA.signN = null;
   $('sheet').classList.add('hide');
   var ln = nativePlugin('LocalNotifications');
   if (ln) ln.cancel({ notifications: [{ id: 71 }, { id: 72 }] }).catch(function () {});
@@ -985,7 +985,7 @@ function homeReady(d, ownsBusy, at) {
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide');
   var a = document.activeElement, typing = !ownsBusy && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('main').contains(a);
   if (!typing) render();
-  flushQueue(); remindAfterHome(d); loadPack(); signDoNow(); pushOn(); signWatch(false);
+  flushQueue(); remindAfterHome(d); loadPack(); signDoNow(); infoDoNow(); pushOn(); signWatch(false);
 }
 function loadHome(spinner) {
   if (spinner) busy(true);
@@ -2863,6 +2863,7 @@ function signClear(list) {
 // tapped waits in SKA.signDo until Beranda is there (homeReady).
 function signTap(ev) {
   var x = ev && ev.notification && ev.notification.extra;
+  if (x && x.t === 'info') { SKA.infoDo = { view: String(x.view || ''), arg: String(x.arg || '') }; infoDoNow(); return; }
   if (!x || x.t !== 'sign' || !x.id) return;
   var todo = { id: String(x.id), key: String(x.key || ''), school: String(x.school || ''), ok: false };
   var run = function (real) { todo.ok = !!real; SKA.signDo = todo; signDoNow(); };
@@ -2873,11 +2874,12 @@ function signTap(ev) {
   if (same) { delete ns[todo.id]; store('skx_sign_n', JSON.stringify(ns)); }
   run(same);
 }
-// Firebase push (1.8.3): a Manajer's phone is registered once a day, after the notification permission. Without it
-// (web, old build, no Google services) signWatch keeps making the notification while the app is open.
+// Firebase push (1.8.3): every role's phone is registered once a day, after the notification permission; the server
+// (Push.js) decides who gets what. Without it (web, old build, no Google services) signWatch keeps making the Manajer's
+// sign-up notification while the app is open.
 function pushOn() {
   var push = nativePlugin('SkPush'), ln = nativePlugin('LocalNotifications');
-  if (!push || !ln || !SKA.token || !isMgr(SKA.data) || SKA.pushAsk) return;
+  if (!push || !ln || !SKA.token || !SKA.data || SKA.pushAsk) return;
   SKA.pushAsk = true;
   var gen = SKA_GEN;
   ln.checkPermissions().then(function (p) { return p.display === 'granted' ? p : ln.requestPermissions(); }).then(function (p) {
@@ -2886,9 +2888,31 @@ function pushOn() {
       var t = r && r.token, mark = t + '|' + (SKA.data ? SKA.data.today : '') + '|' + SKA.name;
       if (!t || gen !== SKA_GEN) return;
       if (store('skx_push') === mark) { SKA.pushOk = true; return; }
-      return call('skxPushSet', SKA.token, t, true).then(function () { store('skx_push', mark); SKA.pushOk = true; });
+      return call('skxPushSet', SKA.token, t, true, (window.SKX_API || {}).version || '').then(function (r) { if (r && r.on) { store('skx_push', mark); SKA.pushOk = true; } });
     });
   }).catch(function () { SKA.pushOk = false; SKA.pushAsk = false; });
+}
+// A tap on any other notification (Push.js): opens the screen it names, if this role has it. Nothing is ever changed by
+// such a tap. The app may still be starting: the tap waits in SKA.infoDo until Beranda is there (homeReady).
+var SKA_INFO = { home: 1, msign: 1, acust: 1, acustd: 2, afile: 1, aorder: 1, ainvoices: 1, school: 2, follow: 1, tagihan: 1, dash: 2 };
+function infoDoNow() {
+  var x = SKA.infoDo;
+  if (!x || !SKA.token || !SKA.data) return;
+  SKA.infoDo = null;
+  if (!Object.prototype.hasOwnProperty.call(SKA_INFO, x.view) || (SKA_INFO[x.view] === 2 && !x.arg)) x.view = 'home';
+  if (!$('overlay').classList.contains('hide')) return; // a save is running: the notification brought the app to the front, no more
+  if (!$('sheet').classList.contains('hide')) closeSheet();
+  if (x.view === 'dash') { // a dashboard page (Firman approves orders there)
+    if (!/^[a-z]{3,12}$/.test(x.arg)) return;
+    var url = SKA_DASH + '?tab=' + x.arg, l = nativePlugin('AppLauncher');
+    if (l) l.openUrl({ url: url }).catch(function () { toast('Dashboard tidak bisa dibuka di HP ini.'); }); else window.open(url, '_blank', 'noopener');
+    return;
+  }
+  // what the notification is about is newer than what the phone holds
+  SKA.sign = null; SKA.cust = null; SKA.files = null; if (x.view === 'acustd' && SKA.custD) delete SKA.custD[x.arg];
+  if (x.view === 'school') { if (!school(x.arg)) { go('home'); loadHome(false); return; } delete SKA_ACTS[x.arg]; }
+  if (SKA_INFO[x.view] === 2) go(x.view, x.arg); else go(x.view);
+  loadHome(false);
 }
 function signDoNow() {
   var x = SKA.signDo;
