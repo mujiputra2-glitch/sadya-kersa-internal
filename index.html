@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<script>window.SKX_API = {"url":"https://script.google.com/macros/s/AKfycbwzm6vI7CH0DHvUhK8n6pCoSvNnOQgrvN453tYC5upts-OmrElAP5eH-1k0rrLAGQy5/exec","version":"1.8.2","mode":"prod","privacy":"https://internal.sadyakersa.com/privasi/"};</script>
+<script>window.SKX_API = {"url":"https://script.google.com/macros/s/AKfycbwzm6vI7CH0DHvUhK8n6pCoSvNnOQgrvN453tYC5upts-OmrElAP5eH-1k0rrLAGQy5/exec","version":"1.8.3","mode":"prod","privacy":"https://internal.sadyakersa.com/privasi/"};</script>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -913,9 +913,11 @@ function logoutLocal(msg) {
   SKA.pack = null; SKA.packing = false; SKA.dataAt = 0; store('skx_pack', null); store('skx_home_at', null);
   SKA.cust = null; SKA.custD = null; SKA.files = null; SKA.proses = null; SKA.sjf = null; SKA.ship = null; SKA.prosesTab = 'order'; SKA.prosesFilter = 'all'; SKA.belOpen = {}; SKA.belf = null;
   SKA.ofLoading = false; SKA.custLoading = false; SKA.filesLoading = false; SKA.prosesLoading = false; SKA.aInvLoading = ''; SKA.custDLoading = '';
+  SKA.sign = null; SKA.signAt = 0; SKA.signPick = {}; SKA.signDo = null; SKA.signAsked = 0; SKA.signN = null;
   $('sheet').classList.add('hide');
   var ln = nativePlugin('LocalNotifications');
   if (ln) ln.cancel({ notifications: [{ id: 71 }, { id: 72 }] }).catch(function () {});
+  signClear([]); store('skx_sign_seen', null);
   busy(false); showLogin(msg);
 }
 function doLogout() {
@@ -971,12 +973,13 @@ function fastHome(spinner) {
 }
 function homeReady(d, ownsBusy, at) {
   if (!SKA.token) return;
+  if (at && SKA.signN && SKA.signN.at > at && isMgr(d)) d.signupsWaiting = SKA.signN.n; // the copy is older than what signWatch already knows
   SKA.data = d; SKA.dataAt = at || Date.now(); store('skx_home', JSON.stringify(d)); store('skx_home_at', String(SKA.dataAt));
   if (ownsBusy) busy(false);
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide');
   var a = document.activeElement, typing = !ownsBusy && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('main').contains(a);
   if (!typing) render();
-  flushQueue(); remindAfterHome(d); loadPack();
+  flushQueue(); remindAfterHome(d); loadPack(); signDoNow(); signWatch(false);
 }
 function loadHome(spinner) {
   if (spinner) busy(true);
@@ -1004,6 +1007,7 @@ function homeError(msg) {
 // The "latest data" toast only when the reload worked (a failed one keeps its own message).
 function refreshHome() {
   busy(true, 'Memuat data terbaru...');
+  SKA.sign = null;
   loadHome(false).then(function (ok) { busy(false); if (ok && SKA.data) toast('Data sudah yang terbaru.'); });
 }
 function school(key) { var l = SKA.data ? SKA.data.schools : []; for (var i = 0; i < l.length; i++) if (l[i].key === key) return l[i]; return null; }
@@ -1026,7 +1030,7 @@ function remindList(d) {
     f0 ? f0.school + (f0.late ? ', lewat ' + f0.late + ' hari' : ', hari ini') + (fu.due.length > 1 ? ', dan ' + (fu.due.length - 1) + ' lainnya' : '') : '']);
   if ((n = overdueCount(d))) out.push([n + ' tagihan lewat jatuh tempo', 'tagihan', 'bill', '', w && w.school ? 'Terlama ' + w.age + ' hari: ' + w.school + (n > 1 ? ', dan ' + (n - 1) + ' lainnya' : '') : '']);
   // 25 Nov (Muji): SNAPP sign-ups wait for the Manajer, first on his list
-  if (isMgr(d) && d.signupsWaiting) out.unshift([d.signupsWaiting + ' sekolah daftar SNAPP, menunggu konfirmasi', 'msign', 'user', 'a', 'Cek lewat WhatsApp, lalu Konfirmasi atau Tolak.']);
+  if (isMgr(d) && d.signupsWaiting) out.unshift([d.signupsWaiting + ' sekolah daftar SNAPP, menunggu approval', 'msign', 'user', 'a', 'Cek lewat WhatsApp, lalu Approve atau Tolak.']);
   if (!isMgr(d) && d.kpi && d.kpi.fc && d.kpi.fc.pendingCount) out.push([d.kpi.fc.pendingCount + ' tagihan jatuh tempo bulan ini', 'kp', 'wallet', 'g', (d.kpi.fc.pendingRp ? rp(d.kpi.fc.pendingRp) + '. ' : '') + 'Ingatkan sekolahnya sebelum jatuh tempo.']);
   return out;
 }
@@ -1117,7 +1121,18 @@ function flushQueue() {
 window.addEventListener('online', flushQueue);
 // A weak signal often comes back without an 'online' event: also try when the app comes to the
 // front again, and every minute while visits wait (not while the API asks for an update).
-document.addEventListener('visibilitychange', function () { if (!document.hidden) flushQueue(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) cameBack(); });
+// 30 Nov (Firman's dummy sign-up did not show): the app back in front used to keep the Beranda of hours ago until it
+// was closed and opened again. Now Beranda is asked again (at most every 20 s, and never over a form: the camera
+// also sends the app to the back), and a Manajer's SNAPP sign-ups are checked at once.
+var SKA_BACK = 0;
+function cameBack() {
+  flushQueue();
+  if (!SKA.token || !SKA.data || Date.now() - SKA_BACK < 20000) return;
+  SKA_BACK = Date.now();
+  if (SKA.view === 'home' && $('sheet').classList.contains('hide') && Date.now() - (SKA.dataAt || 0) > 20000) fastHome(false);
+  signWatch(true);
+}
 setInterval(function () { if (!SKA.update && queue().length) flushQueue(); }, 60000);
 
 // ---------- rendering ----------
@@ -1133,6 +1148,7 @@ function go(view, key) {
   SKA.view = view; if (key !== undefined) SKA.key = key;
   // An unsaved Catat draft stays (13 Nov audit); another school, or none yet, starts a new one.
   if (view === 'log' && (!SKA.form || (key && SKA.form.key !== key))) SKA.form = newForm(key || '');
+  if (view === 'msign' && SKA.sign && Date.now() - (SKA.signAt || 0) > 10000) loadSign();
   if (view === 'ainvoice' && key) { SKA.aInv = SKA.aInv || {}; if (SKA.aInv[key] && SKA.aInv[key].err) delete SKA.aInv[key]; }
   render(); window.scrollTo(0, fromSchool && (view === 'schools' || SKA_CATS[view]) ? SKA_SCROLL[view] || 0 : 0); // back to the list where it was
 }
@@ -1290,13 +1306,13 @@ function ownerHome(d) {
     srow('tagihan', 'Tagihan lewat tempo', rp(t.overdue), od + ' invoice' + (t.unpaid > t.overdue ? ', dari ' + rp(t.unpaid) + ' belum lunas' : ''), od ? 'down' : '', 'bill') + '</div>';
   var waiting = d.dealsWaiting ? '<div class="note">' + d.dealsWaiting + ' deal dari sales menunggu diinput admin sebagai order.</div>' : '';
   if (d.signupsWaiting) waiting += '<div class="float rise" style="--i:1"><button class="attn" onclick="go(\'msign\')"><span class="ai a">' + SKA_ICON.user + '</span><span class="t"><b>' +
-    d.signupsWaiting + ' sekolah daftar SNAPP, menunggu konfirmasi Anda</b><span class="adv">Cek lewat WhatsApp, lalu Konfirmasi atau Tolak.</span></span>' + SKA_ICON.right + '</button></div>';
+    d.signupsWaiting + ' sekolah daftar SNAPP, menunggu approval Anda</b><span class="adv">Cek lewat WhatsApp, lalu Approve atau Tolak.</span></span>' + SKA_ICON.right + '</button></div>';
   return h + homeNotes(d) + waiting + (d.insights ? insightCard(d) : attentionCard(d, sales)) + teamKpiCard(d, sales) + trendCard(d) + '<div class="caption">Detail</div><div class="tiles">' +
     tile('tasks', 'target', 'Rekomendasi tim', (d.recommend || d.priority || []).length + ' sekolah minggu ini', '', 5) +
     tile('tim', 'team', 'Detail tim', sales.length + ' sales, Kantor, tanpa sales', '', 6) +
     tile('schools', 'school', 'Semua sekolah', d.schools.length + ' sekolah' + (t.red ? ', ' + t.red + ' perlu dihubungi' : ''), '', 7) +
     tile('kabar', 'news', 'Kabar', kabarLine(d), '', 8) + dashTile(d, 9) +
-    tile('msign', 'user', 'Pendaftar SNAPP', d.signupsWaiting ? d.signupsWaiting + ' menunggu konfirmasi' : 'Tidak ada yang menunggu', d.signupsWaiting ? 'amber' : '', 10) + '</div>';
+    tile('msign', 'user', 'Pendaftar SNAPP', d.signupsWaiting ? d.signupsWaiting + ' menunggu approval' : 'Tidak ada yang menunggu', d.signupsWaiting ? 'amber' : '', 10) + '</div>';
 }
 // The KPI of the sales who hold schools (the Play Reviewer holds none), by name.
 function kpTeamShown(d) {
@@ -2762,21 +2778,119 @@ function loadCust() {
 function loadSign() {
   if (SKA.signLoading) return;
   SKA.signLoading = true;
-  call('skxSignups', SKA.token).then(function (r) { SKA.signLoading = false; SKA.sign = r; if (SKA.view === 'msign') render(); })
-    .catch(function (e) { SKA.signLoading = false; SKA.sign = { err: e.message, waiting: [] }; if (SKA.view === 'msign') render(); });
+  var had = SKA.sign && !SKA.sign.err ? JSON.stringify(SKA.sign) : '';
+  call('skxSignups', SKA.token).then(function (r) {
+    SKA.signLoading = false; SKA.sign = r; SKA.signAt = Date.now();
+    if (SKA.data && isMgr(SKA.data)) { SKA.data.signupsWaiting = (r.waiting || []).length; SKA.signN = { n: SKA.data.signupsWaiting, at: Date.now() }; }
+    if (SKA.view === 'msign' && JSON.stringify(r) !== had) render();
+  }).catch(function (e) {
+    SKA.signLoading = false;
+    if (had) return; // a quiet reload that failed keeps the list on screen
+    SKA.sign = { err: e.message, waiting: [] }; if (SKA.view === 'msign') render();
+  });
+}
+// ---------- SNAPP sign-ups, live (30 Nov, Muji: "Firman Eskalasi should have notification that school sign up and he
+// can approve via notif or inside the eskalasi") ----------
+// While a Manajer has the app open the server is asked every minute who waits (SignupWeb.js skxSignupNew), and at
+// once when the app comes back to the front. A sign-up this phone has not shown yet becomes a notification with
+// Approve and Lihat dulu; Approve decides at once only when there is no doubt which school it is. The link app (no
+// SKX_API) has no such call: it keeps the list as before.
+var SKA_SIGN_CH = 'snapp';
+function signWatch(now) {
+  if (!window.SKX_API || !SKA.token || !SKA.data || !isMgr(SKA.data) || document.hidden || SKA.signAsking) return;
+  if (Date.now() - (SKA.signAsked || 0) < (now ? 5000 : 50000)) return;
+  SKA.signAsking = true; SKA.signAsked = Date.now();
+  call('skxSignupNew', SKA.token).then(function (r) { SKA.signAsking = false; signSeen(r.waiting || []); }, function () { SKA.signAsking = false; });
+}
+setInterval(function () { signWatch(false); }, 60000);
+function signSeen(list) {
+  if (!SKA.data) return;
+  var ids = list.map(function (a) { return a.id; }).sort().join(','), n = list.length;
+  SKA.signN = { n: n, at: Date.now() };
+  var mine = SKA.sign && !SKA.sign.err ? (SKA.sign.waiting || []).map(function (a) { return a.id; }).sort().join(',') : null;
+  if (mine !== null && mine !== ids) { if (SKA.view === 'msign') loadSign(); else SKA.sign = null; }
+  if (SKA.data.signupsWaiting !== n) {
+    SKA.data.signupsWaiting = n;
+    try { store('skx_home', JSON.stringify(SKA.data)); } catch (e) { n = n; }
+    if (SKA.view === 'home' && $('sheet').classList.contains('hide')) render();
+  }
+  var seen = [];
+  try { seen = JSON.parse(store('skx_sign_seen') || '[]'); } catch (e) { seen = []; }
+  var fresh = list.filter(function (a) { return seen.indexOf(a.id) < 0; });
+  signClear(list); // notifications about sign-ups decided meanwhile go away
+  store('skx_sign_seen', JSON.stringify(list.map(function (a) { return a.id; })));
+  if (!fresh.length) return;
+  fresh.slice(0, 5).forEach(signNotify);
+  toast(fresh.length === 1 ? 'Pendaftar baru SNAPP: ' + fresh[0].school : fresh.length + ' pendaftar baru SNAPP menunggu approval.');
+}
+function signNid(id) { return 1000 + Math.abs(+remindHash(id)) % 800000; }
+function signNotify(a) {
+  var ln = nativePlugin('LocalNotifications');
+  if (!ln) return;
+  ln.checkPermissions().then(function (p) { return p.display === 'granted' ? p : ln.requestPermissions(); }).then(function (p) {
+    if (!p || p.display !== 'granted') return;
+    var ch = ln.createChannel ? ln.createChannel({ id: SKA_SIGN_CH, name: 'Pendaftar SNAPP', description: 'Sekolah yang daftar SNAPP dan menunggu approval', importance: 5, vibration: true }).catch(function () {}) : Promise.resolve();
+    return ch.then(function () {
+      return ln.schedule({ notifications: [{ id: signNid(a.id), channelId: SKA_SIGN_CH, title: 'Pendaftar baru SNAPP',
+        body: a.school + (a.area ? ' (' + a.area + ')' : '') + ' menunggu approval.' + (a.marketing ? ' Marketing: ' + a.marketing + '.' : ''),
+        actionTypeId: a.key ? 'SIGN_OK' : 'SIGN_SEE', extra: { t: 'sign', id: a.id, key: a.key || '', school: a.school, baru: !!a.baru }, isExactNotification: false }] });
+    });
+  }).catch(function () {});
+}
+// Takes away the notifications about sign-ups that no longer wait.
+function signClear(list) {
+  var ln = nativePlugin('LocalNotifications');
+  if (!ln) return;
+  var keep = {}, old = [];
+  list.forEach(function (a) { keep[a.id] = true; });
+  try { old = JSON.parse(store('skx_sign_seen') || '[]'); } catch (e) { old = []; }
+  var gone = old.filter(function (id) { return !keep[id]; }).map(function (id) { return { id: signNid(id) }; });
+  if (!gone.length) return;
+  ln.cancel({ notifications: gone }).catch(function () {});
+  if (ln.removeDeliveredNotifications) ln.removeDeliveredNotifications({ notifications: gone.map(function (x) { return { id: x.id, title: '', body: '' }; }) }).catch(function () {});
+}
+// A tap on the notification: Approve decides, anything else opens the list. The app may still be starting: what was
+// tapped waits in SKA.signDo until Beranda is there (homeReady).
+function signTap(ev) {
+  var x = ev && ev.notification && ev.notification.extra;
+  if (!x || x.t !== 'sign' || !x.id) return;
+  SKA.signDo = { id: String(x.id), key: String(x.key || ''), school: String(x.school || ''), ok: ev.actionId === 'ok' && !!x.key };
+  signDoNow();
+}
+function signDoNow() {
+  var x = SKA.signDo;
+  if (!x || !SKA.token || !SKA.data) return;
+  SKA.signDo = null;
+  if (!isMgr(SKA.data)) return;
+  if (!$('sheet').classList.contains('hide')) closeSheet();
+  if (!x.ok) { SKA.sign = null; go('msign'); return; }
+  signSend(x.id, x.key, true, function () { SKA.sign = null; go('msign'); });
+}
+function signSend(id, key, ok, after) {
+  busy(true, ok ? 'Menyimpan approval...' : 'Menolak...');
+  return call('skxSignupDecide', SKA.token, id, key, ok).then(function (r) {
+    busy(false);
+    SKA.sign = null; SKA.cust = null; SKA.dir = null;
+    if (SKA.signPick) delete SKA.signPick[id];
+    if (SKA.data && SKA.data.signupsWaiting) { SKA.data.signupsWaiting--; SKA.signN = { n: SKA.data.signupsWaiting, at: Date.now() }; }
+    toast(ok ? (r.baru ? r.name + ' ditambahkan sebagai sekolah baru. Akun SNAPP-nya sudah aktif.' : 'Akun SNAPP untuk ' + r.name + ' sudah aktif.') : 'Pendaftar ditolak.');
+    if (after) after(); else render();
+    SKA.signAsked = 0; signWatch(true);
+  }, function (e) { busy(false); toast(e.message); SKA.sign = null; if (after) after(); else render(); });
 }
 // 25 Nov (Muji: "the one who can approve is only firman side"): the Manajer's own screen, from Beranda and the reminder.
 function vMSign(d) {
   if (!isMgr(d)) { SKA.view = 'home'; return vHome(d); }
-  setTop('<div><button class="back" onclick="go(\'home\')">' + SKA_ICON.left + 'Beranda</button><h1>Pendaftar SNAPP</h1><div class="sub">Sekolah yang daftar sendiri di SNAPP</div></div>');
+  setTop('<div><button class="back" onclick="go(\'home\')">' + SKA_ICON.left + 'Beranda</button><h1>Pendaftar SNAPP</h1><div class="sub">Sekolah yang daftar sendiri di SNAPP</div></div>' +
+    '<div class="hbtns"><button class="iconbtn" onclick="SKA.sign=null;render()" aria-label="Muat ulang pendaftar">' + SKA_ICON.reload + '</button></div>');
   var x = SKA.sign;
   if (!x) { loadSign(); return '<p class="muted" style="margin-top:16px">Memuat pendaftar...</p>'; }
   if (x.err) return '<div class="note amber" style="margin-top:14px">' + esc(x.err) + '</div><button class="btn block" style="margin-top:12px" onclick="SKA.sign=null;render()">Coba lagi</button>';
   var w = x.waiting || [], dn = (x.decided || []).slice(0, 10);
-  return (w.length ? '<div class="note" style="margin-top:14px">Cek dulu lewat WhatsApp ke Kepala Sekolah atau PIC, lalu Konfirmasi atau Tolak. Yang tidak dikonfirmasi dalam 14 hari terhapus otomatis.</div>' +
-    '<div class="caption">Menunggu konfirmasi (' + w.length + ')</div>' + w.map(signCard).join('') : '<div class="note" style="margin-top:14px">Tidak ada pendaftar yang menunggu.</div>') +
+  return (w.length ? '<div class="note" style="margin-top:14px">Cek dulu lewat WhatsApp ke Kepala Sekolah atau PIC, lalu Approve atau Tolak. Yang belum diputuskan dalam 14 hari terhapus otomatis.</div>' +
+    '<div class="caption">Menunggu approval (' + w.length + ')</div>' + w.map(signCard).join('') : '<div class="note" style="margin-top:14px">Tidak ada pendaftar yang menunggu.</div>') +
     (dn.length ? '<div class="caption">Sudah diputuskan</div>' + dn.map(function (a) {
-      return '<div class="item" style="cursor:default"><span class="t"><b>' + esc(a.school) + '</b><span>' + esc(a.status + (a.decidedBy ? ' oleh ' + a.decidedBy : '') + ' · ' + stampTxt(a.decided) + (a.marketing ? ' · marketing ' + a.marketing : '')) + '</span></span></div>';
+      return '<div class="item" style="cursor:default"><span class="t"><b>' + esc(a.school) + '</b><span>' + esc((a.status === 'Aktif' ? 'Disetujui' : a.status) + (a.decidedBy ? ' oleh ' + a.decidedBy : '') + ' · ' + stampTxt(a.decided) + (a.marketing ? ' · marketing ' + a.marketing : '')) + '</span></span></div>';
     }).join('') : '');
 }
 function signBlock() {
@@ -2791,9 +2905,11 @@ function signBlock() {
 // any, and always also to the Kepala Sekolah and PIC numbers the applicant typed; "Sekolah baru" adds a school we do
 // not know yet. The school bank account stays Admin-only, so a wrong confirmation exposes invoices, never money.
 function signCard(a) {
-  var NEW = '__baru__', ms = a.matches || [];
-  var opts = ms.map(function (m, i) { return '<option value="' + esc(m.key) + '"' + (i ? '' : ' selected') + '>' + esc(m.name) + (m.sales ? ' (' + esc(m.sales) + ')' : '') + '</option>'; }).join('') +
-    '<option value="' + NEW + '"' + (ms.length ? '' : ' selected') + '>Sekolah baru: ' + esc(a.school) + '</option>';
+  var NEW = '__baru__', ms = a.matches || [], pk = (SKA.signPick || {})[a.id];
+  if (pk && pk !== NEW && !ms.some(function (m) { return m.key === pk; })) pk = '';
+  if (!pk) pk = ms.length ? ms[0].key : NEW;
+  var opts = ms.map(function (m, i) { return '<option value="' + esc(m.key) + '"' + (m.key === pk ? ' selected' : '') + '>' + esc(m.name) + (m.sales ? ' (' + esc(m.sales) + ')' : '') + '</option>'; }).join('') +
+    '<option value="' + NEW + '"' + (pk === NEW ? ' selected' : '') + '>Sekolah baru: ' + esc(a.school) + '</option>';
   var who = a.name + ' (' + (a.via === 'Google' ? a.email : a.phone) + ')';
   var known = (a.matches || []).map(function (m, i) {
     var rows = (m.known || []).map(function (k) {
@@ -2803,12 +2919,12 @@ function signCard(a) {
     }).join('');
     // 25 Nov: who holds the school against the marketing the applicant named (the holder never changes by itself)
     var hold = m.sales && a.marketing && m.sales.toLowerCase() !== a.marketing.toLowerCase() ? '<div class="note amber" style="margin-top:10px">' + esc(m.name) + ' dipegang ' + esc(m.sales) +
-      ', pendaftar menyebut marketing ' + esc(a.marketing) + '. Pegangan sekolah tidak berubah otomatis.</div>' : !m.sales && a.marketing ? '<div class="note" style="margin-top:10px">Sekolah ini belum ada marketing. Setelah dikonfirmasi jadi pegangan ' + esc(a.marketing) + '.</div>' : '';
-    return '<div class="sgk" data-k="' + esc(m.key) + '"' + (i ? ' hidden' : '') + '>' + hold +
+      ', pendaftar menyebut marketing ' + esc(a.marketing) + '. Pegangan sekolah tidak berubah otomatis.</div>' : !m.sales && a.marketing ? '<div class="note" style="margin-top:10px">Sekolah ini belum ada marketing. Setelah Approve jadi pegangan ' + esc(a.marketing) + '.</div>' : '';
+    return '<div class="sgk" data-k="' + esc(m.key) + '"' + (m.key === pk ? '' : ' hidden') + '>' + hold +
       (rows ? '<div class="caption" style="margin-top:10px">Cek lewat kontak yang sudah kami punya</div>' + rows +
-        (m.same ? '' : '<div class="note amber">Nomor yang diketik pendaftar tidak ada di data kami. Jangan konfirmasi hanya lewat nomor pendaftar.</div>')
+        (m.same ? '' : '<div class="note amber">Nomor yang diketik pendaftar tidak ada di data kami. Jangan approve hanya lewat nomor pendaftar.</div>')
         : '') + '</div>';
-  }).join('') + '<div class="sgk" data-k="' + NEW + '"' + (ms.length ? ' hidden' : '') + '>' + (a.marketing ? '<div class="note" style="margin-top:10px">Sekolah baru ini jadi pegangan ' + esc(a.marketing) + '.</div>' : '') + '</div>';
+  }).join('') + '<div class="sgk" data-k="' + NEW + '"' + (pk === NEW ? '' : ' hidden') + '>' + (a.marketing ? '<div class="note" style="margin-top:10px">Sekolah baru ini jadi pegangan ' + esc(a.marketing) + '.</div>' : '') + '</div>';
   // the numbers the applicant typed: the Kepala Sekolah first (the person who can say yes for the school)
   var typedRow = function (label, name, phone, msg) {
     var p = phoneOk(phone);
@@ -2817,7 +2933,7 @@ function signCard(a) {
   };
   var typed = '<div class="caption" style="margin-top:10px">Cek lewat nomor dari pendaftar</div>' +
     typedRow('Kepala Sekolah', a.kepsek, a.kepsekPhone, 'Halo Bapak/Ibu ' + (a.kepsek || '') + ', kami dari admin SNAPP (Sadya Kersa). ' + (a.pic || a.name) + (a.role ? ' (' + a.role + ')' : '') +
-      ' mendaftarkan ' + a.school + ' di aplikasi SNAPP. Apakah benar beliau dari sekolah Bapak/Ibu? Setelah dikonfirmasi, akun ini bisa melihat invoice dan kiriman sekolah.') +
+      ' mendaftarkan ' + a.school + ' di aplikasi SNAPP. Apakah benar beliau dari sekolah Bapak/Ibu? Setelah kami setujui, akun ini bisa melihat invoice dan kiriman sekolah.') +
     typedRow('PIC' + (a.role ? ' · ' + a.role : ''), a.pic, a.picPhone, 'Halo ' + (a.pic || 'Bapak/Ibu') + ', terima kasih sudah daftar SNAPP untuk ' + a.school + '. Kami dari admin SNAPP, mau memastikan dulu: benar Bapak/Ibu ' +
       (a.role ? a.role + ' ' : '') + 'di ' + a.school + '?') +
     '<p class="muted small" style="margin:8px 0 0">Paling aman tanya Kepala Sekolah. Rekening sekolah tetap hanya bisa diubah admin.</p>';
@@ -2825,24 +2941,23 @@ function signCard(a) {
     ' · ' + esc(a.via) + ': ' + esc(a.via === 'Google' ? a.email : a.phone) + '</div>' +
     '<div class="small" style="margin-top:6px">Marketing: <b>' + esc(a.marketing || 'belum diisi (aplikasi versi lama)') + '</b></div>' +
     '<div class="field"><label for="sg_' + esc(a.id) + '">Sekolah di database</label><select id="sg_' + esc(a.id) + '" onchange="signPick(\'' + jsq(a.id) + '\')">' + opts + '</select>' +
-      (ms.length ? '' : '<p class="muted small" style="margin:6px 0 0">Belum ada sekolah yang mirip. Kalau dikonfirmasi, sekolah ini masuk sebagai sekolah baru.</p>') + '</div>' + known + typed +
+      (ms.length ? '' : '<p class="muted small" style="margin:6px 0 0">Belum ada sekolah yang mirip. Setelah Approve, sekolah ini masuk sebagai sekolah baru.</p>') + '</div>' + known + typed +
     '<div class="btnrow"><button class="btn" onclick="signDecide(\'' + jsq(a.id) + '\',false)">Tolak</button>' +
-    '<button class="btn teal" onclick="signDecide(\'' + jsq(a.id) + '\',true)">Konfirmasi</button></div></div>';
+    '<button class="btn teal" onclick="signDecide(\'' + jsq(a.id) + '\',true)">Approve</button></div></div>';
 }
 function signPick(id) {
   var sel = $('sg_' + id), card = $('sgc_' + id);
   if (!sel || !card) return;
+  SKA.signPick = SKA.signPick || {}; SKA.signPick[id] = sel.value;
   Array.prototype.forEach.call(card.querySelectorAll('.sgk'), function (d) { d.hidden = d.getAttribute('data-k') !== sel.value; });
 }
 function signDecide(id, ok) {
   var sel = $('sg_' + id), key = ok && sel ? sel.value : '';
   if (ok && !key) { toast('Pilih sekolahnya dulu.'); return; }
   var isNew = key === '__baru__', label = ok && sel ? sel.options[sel.selectedIndex].text.replace(/^Sekolah baru: /, '') : '';
-  if (!confirm(!ok ? 'Tolak pendaftar ini? Data loginnya dihapus.' : isNew ? 'Sudah dicek lewat WhatsApp? ' + label + ' ditambahkan sebagai sekolah baru dan akun ini dikonfirmasi untuk sekolah itu.'
-    : 'Sudah dicek lewat WhatsApp? Konfirmasi akun ini untuk ' + label + '? Akun ini akan melihat invoice dan kiriman sekolah itu.')) return;
-  busy(true, ok ? 'Mengonfirmasi...' : 'Menolak...');
-  call('skxSignupDecide', SKA.token, id, key, ok).then(function (r) { busy(false); SKA.sign = null; SKA.cust = null; SKA.dir = null; if (SKA.data && SKA.data.signupsWaiting) SKA.data.signupsWaiting--; toast(ok ? (r.baru ? r.name + ' ditambahkan sebagai sekolah baru, akun dikonfirmasi.' : 'Akun dikonfirmasi untuk ' + r.name + '.') : 'Pendaftar ditolak.'); render(); })
-    .catch(function (e) { busy(false); toast(e.message); });
+  if (!confirm(!ok ? 'Tolak pendaftar ini? Data loginnya dihapus.' : isNew ? 'Sudah dicek lewat WhatsApp? ' + label + ' ditambahkan sebagai sekolah baru dan akun ini langsung aktif.'
+    : 'Sudah dicek lewat WhatsApp? Approve akun ini untuk ' + label + '? Akun ini akan melihat invoice dan kiriman sekolah itu.')) return;
+  signSend(id, key, ok, null);
 }
 function custNeeds(c) { return c.disputes + c.toShip + c.sjOpen + c.sjSent > 0; }
 function vACust(d) {
@@ -3551,8 +3666,15 @@ $('lgPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') doL
       launcher.openUrl({ url: href }).catch(function () { toast('Link tidak bisa dibuka di HP ini.'); });
     });
   }
+  var notes = nativePlugin('LocalNotifications');
+  if (notes && notes.addListener) {
+    if (notes.registerActionTypes) notes.registerActionTypes({ types: [
+      { id: 'SIGN_OK', actions: [{ id: 'ok', title: 'Approve', foreground: true }, { id: 'see', title: 'Lihat dulu', foreground: true }] },
+      { id: 'SIGN_SEE', actions: [{ id: 'see', title: 'Lihat dan putuskan', foreground: true }] }] }).catch(function () {});
+    notes.addListener('localNotificationActionPerformed', signTap);
+  }
   if (app) {
-    app.addListener('resume', function () { flushQueue(); }); // back from the background: send what waits
+    app.addListener('resume', cameBack); // back from the background: send what waits, load what is new
     app.addListener('backButton', function () {
       if (!$('overlay').classList.contains('hide')) return; // a save is running
       if (!$('sheet').classList.contains('hide')) { closeSheet(); return; }
