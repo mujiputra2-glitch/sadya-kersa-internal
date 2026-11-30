@@ -917,13 +917,19 @@ function logoutLocal(msg) {
   $('sheet').classList.add('hide');
   var ln = nativePlugin('LocalNotifications');
   if (ln) ln.cancel({ notifications: [{ id: 71 }, { id: 72 }] }).catch(function () {});
-  signClear([]); store('skx_sign_seen', null);
+  signClear([]); store('skx_sign_seen', null); store('skx_sign_n', null);
+  var push = nativePlugin('SkPush');
+  SKA.pushOk = false; SKA.pushAsk = false; store('skx_push', null);
+  if (push) push.disable().catch(function () {});
   busy(false); showLogin(msg);
 }
 function doLogout() {
   var wait = queue().filter(function (x) { return !x.who || x.who === SKA.name; }).length;
   if (!confirm(wait ? wait + ' catatan belum terkirim. Catatan itu terkirim lagi saat akun ini masuk di HP ini. Tetap keluar?' : 'Keluar dari aplikasi di HP ini?')) return;
-  var t = SKA.token; logoutLocal(''); call('skxLogout', t).catch(function () {});
+  var t = SKA.token, fcm = store('skx_push');
+  var bye = function () { call('skxLogout', t).catch(function () {}); };
+  logoutLocal('');
+  if (fcm) call('skxPushSet', t, fcm.split('|')[0], false).then(bye, bye); else bye();
 }
 
 // ---------- data ----------
@@ -979,7 +985,7 @@ function homeReady(d, ownsBusy, at) {
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide');
   var a = document.activeElement, typing = !ownsBusy && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('main').contains(a);
   if (!typing) render();
-  flushQueue(); remindAfterHome(d); loadPack(); signDoNow(); signWatch(false);
+  flushQueue(); remindAfterHome(d); loadPack(); signDoNow(); pushOn(); signWatch(false);
 }
 function loadHome(spinner) {
   if (spinner) busy(true);
@@ -2820,20 +2826,24 @@ function signSeen(list) {
   signClear(list); // notifications about sign-ups decided meanwhile go away
   store('skx_sign_seen', JSON.stringify(list.map(function (a) { return a.id; })));
   if (!fresh.length) return;
-  fresh.slice(0, 5).forEach(signNotify);
+  if (!SKA.pushOk) fresh.slice(0, 5).forEach(signNotify); // a phone with push already has it
   toast(fresh.length === 1 ? 'Pendaftar baru SNAPP: ' + fresh[0].school : fresh.length + ' pendaftar baru SNAPP menunggu approval.');
 }
+function signNonces() { try { return JSON.parse(store('skx_sign_n') || '{}') || {}; } catch (e) { return {}; } }
 function signNid(id) { return 1000 + Math.abs(+remindHash(id)) % 800000; }
 function signNotify(a) {
   var ln = nativePlugin('LocalNotifications');
   if (!ln) return;
+  // Approve carries a one-time number kept on this phone: an app that fakes the tap does not know it
+  var ns = signNonces(), n = String(Math.random()).slice(2) + String(Date.now()) + String(Math.random()).slice(2);
+  ns[a.id] = n; store('skx_sign_n', JSON.stringify(ns));
   ln.checkPermissions().then(function (p) { return p.display === 'granted' ? p : ln.requestPermissions(); }).then(function (p) {
     if (!p || p.display !== 'granted') return;
     var ch = ln.createChannel ? ln.createChannel({ id: SKA_SIGN_CH, name: 'Pendaftar SNAPP', description: 'Sekolah yang daftar SNAPP dan menunggu approval', importance: 5, vibration: true }).catch(function () {}) : Promise.resolve();
     return ch.then(function () {
       return ln.schedule({ notifications: [{ id: signNid(a.id), channelId: SKA_SIGN_CH, title: 'Pendaftar baru SNAPP',
         body: a.school + (a.area ? ' (' + a.area + ')' : '') + ' menunggu approval.' + (a.marketing ? ' Marketing: ' + a.marketing + '.' : ''),
-        actionTypeId: a.key ? 'SIGN_OK' : 'SIGN_SEE', extra: { t: 'sign', id: a.id, key: a.key || '', school: a.school, baru: !!a.baru }, isExactNotification: false }] });
+        actionTypeId: a.key ? 'SIGN_OK' : 'SIGN_SEE', extra: { t: 'sign', id: a.id, key: a.key || '', school: a.school, baru: !!a.baru, n: n }, isExactNotification: false }] });
     });
   }).catch(function () {});
 }
@@ -2854,8 +2864,31 @@ function signClear(list) {
 function signTap(ev) {
   var x = ev && ev.notification && ev.notification.extra;
   if (!x || x.t !== 'sign' || !x.id) return;
-  SKA.signDo = { id: String(x.id), key: String(x.key || ''), school: String(x.school || ''), ok: ev.actionId === 'ok' && !!x.key };
-  signDoNow();
+  var todo = { id: String(x.id), key: String(x.key || ''), school: String(x.school || ''), ok: false };
+  var run = function (real) { todo.ok = !!real; SKA.signDo = todo; signDoNow(); };
+  if (ev.actionId !== 'ok' || !x.key) { run(false); return; }
+  var push = nativePlugin('SkPush');
+  if (x.push) { if (!push) { run(false); return; } push.check({ id: todo.id, n: String(x.n || '') }).then(function (r) { run(r && r.ok === true); }, function () { run(false); }); return; }
+  var ns = signNonces(), same = !!x.n && ns[todo.id] === x.n;
+  if (same) { delete ns[todo.id]; store('skx_sign_n', JSON.stringify(ns)); }
+  run(same);
+}
+// Firebase push (1.8.3): a Manajer's phone is registered once a day, after the notification permission. Without it
+// (web, old build, no Google services) signWatch keeps making the notification while the app is open.
+function pushOn() {
+  var push = nativePlugin('SkPush'), ln = nativePlugin('LocalNotifications');
+  if (!push || !ln || !SKA.token || !isMgr(SKA.data) || SKA.pushAsk) return;
+  SKA.pushAsk = true;
+  var gen = SKA_GEN;
+  ln.checkPermissions().then(function (p) { return p.display === 'granted' ? p : ln.requestPermissions(); }).then(function (p) {
+    if (!p || p.display !== 'granted' || gen !== SKA_GEN) return;
+    return push.enable().then(function (r) {
+      var t = r && r.token, mark = t + '|' + (SKA.data ? SKA.data.today : '') + '|' + SKA.name;
+      if (!t || gen !== SKA_GEN) return;
+      if (store('skx_push') === mark) { SKA.pushOk = true; return; }
+      return call('skxPushSet', SKA.token, t, true).then(function () { store('skx_push', mark); SKA.pushOk = true; });
+    });
+  }).catch(function () { SKA.pushOk = false; SKA.pushAsk = false; });
 }
 function signDoNow() {
   var x = SKA.signDo;
