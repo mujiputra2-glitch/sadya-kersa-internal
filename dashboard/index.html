@@ -547,6 +547,22 @@ html:has(.loader:not(.off)){overflow:hidden}
 .oit .v{font-weight:800;white-space:nowrap}
 .oit .a{display:flex;gap:6px;align-items:center}
 .oempty{padding:22px 0;text-align:center;color:var(--muted);font-size:13px}
+.pdgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));align-items:start;margin-top:16px}
+.pdsub{font-size:12.5px;color:var(--ink2);margin:2px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.pdcard h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.2px;overflow-wrap:anywhere}
+.pdcard .ofield{margin-top:14px}
+.pdcap{font-size:12px;font-weight:800;color:var(--ink2);margin:16px 0 2px}
+.pdrow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.pdrow .m{flex:1;min-width:0;overflow-wrap:anywhere}
+.pdrow small{display:block;font-size:12px;color:var(--muted)}
+.pdrow b{display:block;font-size:14px;font-weight:700;margin:1px 0}
+.pdnote{font-size:12.5px;line-height:1.5;border-radius:12px;padding:10px 12px;margin-top:12px;background:#eef5ff;color:#1c4f91}
+.pdnote.warn{background:#fff8ec;color:#8a4f00}
+.pdact{display:flex;gap:10px;margin-top:16px}
+.pdact .apbtn{flex:1 1 0}
+.pdact .apbtn.go{flex-grow:1.6}
+.pdact .apbtn.no{font-size:15px}
+.pdcard .apconfirm{margin-top:12px}
 .apgrid{grid-template-columns:minmax(260px,.9fr) minmax(0,3fr)}
 .apitem{width:100%;display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font-family:inherit;color:var(--ink);transition:border-color .15s,box-shadow .2s,transform .15s}
 .apitem:hover{transform:translateY(-1px);border-color:#b9c2d0}
@@ -685,6 +701,7 @@ html:has(.loader:not(.off)){overflow:hidden}
           <button class="tab" data-tab="piutang" data-armode="unpaid">Aging invoice<span class="count" id="piutangCount" hidden></span><small>Invoice belum lunas dan pengingat</small></button>
           <button class="tab" data-tab="insentif">Insentif marketing<small>Gaji dan insentif per sales per bulan</small></button>
           <button class="tab" data-tab="approval">Approval<span class="count" id="approvalCount" hidden></span><small>Order yang menunggu persetujuan</small></button>
+          <button class="tab" data-tab="pendaftar" hidden>Pendaftar SNAPP<span class="count" id="pendaftarCount" hidden></span><small>Sekolah yang daftar SNAPP, approve atau tolak</small></button>
           <button class="tab" data-tab="data">Data<small>Semua baris invoice, klik nomor invoice</small></button>
         </div>
       </div>
@@ -936,6 +953,18 @@ html:has(.loader:not(.off)){overflow:hidden}
         <div class="chead"><div><h3>Pembelian per vendor</h3><p id="apVendSub">Order yang disetujui lewat dashboard</p></div></div>
         <div class="twrap"><table id="apVendors"></table></div>
       </div>
+    </div>
+  </section>
+  <section class="view" id="v-pendaftar">
+    <div class="card" style="--i:0">
+      <div class="chead"><div><h3>Pendaftar SNAPP</h3><p id="pdSub">Memuat...</p></div><div class="right"><button class="lbtn" id="pdReload" type="button">Muat ulang</button></div></div>
+      <div class="pdsub">Cek dulu lewat WhatsApp ke Kepala Sekolah atau PIC, lalu Approve atau Tolak. Pendaftar yang belum diputuskan dalam 14 hari terhapus otomatis.</div>
+      <div class="omsg" id="pdMsg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="grid pdgrid" id="pdList"></div>
+    <div class="card" style="--i:2;margin-top:16px" id="pdDoneCard" hidden>
+      <div class="chead"><div><h3>Sudah diputuskan</h3><p>20 pendaftar terakhir, dari dashboard dan EsKalasi</p></div></div>
+      <div class="twrap"><table id="pdDone"></table></div>
     </div>
   </section>
 </main>
@@ -1322,6 +1351,8 @@ function skOnData(p) {
   document.getElementById('btnRefresh').classList.remove('spin');
   skLoader(false);
   if (firstTab) skShowTab(firstTab);
+  if (SKD.signup && !SKPD.asked) skPdOpen(true); // badge on Pendaftar SNAPP
+  if (SKD.want && skMay(SKD.want)) { var want = SKD.want; SKD.want = ''; skShowTab(want); }
   if (!SKD.linked) {
     SKD.linked = true;
     if (skMay('approval')) skApOpen(true); // badge on the Approval tab
@@ -1331,7 +1362,7 @@ function skOnData(p) {
     try {
       google.script.url.getLocation(function (loc) {
         var t = loc && loc.parameter ? loc.parameter.tab : '';
-        if (t && document.getElementById('v-' + t)) skShowTab(t);
+        if (t && document.getElementById('v-' + t)) { if (skMay(t)) skShowTab(t); else SKD.want = t; }
       });
     } catch (e) {}
   }
@@ -2189,6 +2220,7 @@ function skAccess(a) {
   var fl = document.getElementById('finLink'); if (fl) fl.hidden = !(a && a.fin);
   // Investor (column Tab = Investor): sales value only; the server already zeroed cost, margin and payment.
   SKD.inv = !!(a && a.investor);
+  SKD.signup = !!(a && a.signup);
   // Admin emails (11 Nov): no margin anywhere; the server already sends HPP and margin as 0.
   SKD.noCost = SKD.inv || !!(a && a.noCost);
   if (SKD.inv) SKD.metric = 'invoice';
@@ -2218,6 +2250,7 @@ function skAccess(a) {
   return first;
 }
 function skMay(name) {
+  if (name === 'pendaftar') return !!SKD.signup; // only the emails that may approve SNAPP sign-ups (30 Nov)
   if (name === 'persiapan') return !SKD.allow || !!(SKD.allow.persiapan || SKD.allow.order || SKD.allow.approval);
   return !SKD.allow || !!SKD.allow[name];
 }
@@ -2239,7 +2272,7 @@ function skTgUpdate() {
   document.getElementById('tgMgrBtn').classList.toggle('on', !!on);
   document.getElementById('tgMgrCur').textContent = on ? on.firstChild.textContent : '';
   var n = 0;
-  ['piutangCount', 'approvalCount'].forEach(function (id) { var c = document.getElementById(id); if (c && !c.hidden) n += parseInt(c.textContent, 10) || 0; });
+  ['piutangCount', 'approvalCount', 'pendaftarCount'].forEach(function (id) { var c = document.getElementById(id); if (c && !c.hidden) n += parseInt(c.textContent, 10) || 0; });
   var gc = document.getElementById('tgMgrCount');
   gc.textContent = n; gc.hidden = !n;
 }
@@ -2270,12 +2303,13 @@ function skShowTab(name, el) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   // The greeting lives on Ringkasan; the monthly insight covers the whole business, so no filters there.
   document.getElementById('hero').style.display = name === 'ringkasan' ? '' : 'none';
-  document.getElementById('filters').style.display = ['insight', 'order', 'approval', 'aplikasi', 'insentif', 'persiapan'].indexOf(name) >= 0 ? 'none' : '';
+  document.getElementById('filters').style.display = ['insight', 'order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar'].indexOf(name) >= 0 ? 'none' : '';
   if (name === 'insight') { skLoadInsight(SKIN.ym); return; }
   if (name === 'aplikasi') { skAxOpen(false); return; }
   if (name === 'insentif') { skInOpen(false); return; }
   if (name === 'order') { skOrderOpen(); return; }
   if (name === 'persiapan') { skPsOpen(false); return; }
+  if (name === 'pendaftar') { skPdOpen(!!SKPD.data); return; }
   if (name === 'approval') { if (SKA.data) skApRender(); skApOpen(); return; }
   if (SKD.P) skRender();
 }
@@ -2314,7 +2348,7 @@ document.getElementById('tgMgrBtn').addEventListener('click', function (e) { e.s
 document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#tgMgr')) skTgOpen(false); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') skTgOpen(false); });
 window.addEventListener('resize', function () { skTgOpen(false); });
-['piutangCount', 'approvalCount'].forEach(function (id) {
+['piutangCount', 'approvalCount', 'pendaftarCount'].forEach(function (id) {
   var c = document.getElementById(id);
   if (c && window.MutationObserver) new MutationObserver(skTgUpdate).observe(c, { attributes: true, childList: true, characterData: true, subtree: true });
 });
@@ -3162,6 +3196,199 @@ function skApVendors() {
   });
   document.getElementById('apReload').addEventListener('click', function () { SKA.done = null; skApOpen(); });
 })();
+
+// ---------- Pendaftar SNAPP (30 Nov, Muji: "firman can approve on the web dashboard") ----------
+// Schools that signed up in SNAPP. The list and the decision are the same server code EsKalasi runs (SignupWeb.js in
+// the sales API, through Pendaftar.js); the tab shows only to the emails that may approve (p.access.signup).
+var SKPD = { data: null, asked: false, at: 0, busy: '', pick: {}, seq: 0 };
+var SKPD_NEW = '__baru__';
+function skPdBadge(n) {
+  var c = document.getElementById('pendaftarCount');
+  c.hidden = !n;
+  c.textContent = n || '';
+  c.title = n + ' sekolah menunggu approval';
+  skTgUpdate();
+}
+function skPdMsg(kind, text) {
+  var m = document.getElementById('pdMsg');
+  m.className = 'omsg' + (kind ? ' ' + kind : '');
+  m.textContent = text || '';
+}
+function skPdOpen(quiet) {
+  if (!SKD.signup || typeof google.script.run.getPendaftar !== 'function') return;
+  SKPD.asked = true;
+  var seq = ++SKPD.seq;
+  if (!quiet) document.getElementById('pdSub').textContent = 'Memuat...';
+  if (SKPD.data && SKD.tab === 'pendaftar' && !document.getElementById('pdList').childNodes.length) skPdRender();
+  google.script.run.withSuccessHandler(function (d) {
+    if (seq !== SKPD.seq || SKPD.busy) return; // an older answer, or a decision is being saved
+    SKPD.data = d; SKPD.at = Date.now();
+    if (/err/.test(document.getElementById('pdMsg').className)) skPdMsg('', ''); // the result of a decision stays on screen
+    skPdBadge((d.waiting || []).length);
+    if (SKD.tab === 'pendaftar' && !skPdOpenConfirm()) skPdRender();
+  }).withFailureHandler(function (e) {
+    if (seq !== SKPD.seq) return;
+    if (SKPD.data && quiet) return;
+    document.getElementById('pdSub').textContent = 'Belum bisa dimuat';
+    skPdMsg('err', 'Gagal memuat: ' + skoMsg(e));
+  }).getPendaftar();
+}
+// A confirm box that is open is never redrawn from under the person reading it.
+function skPdOpenConfirm() { return !!document.querySelector('#pdList .apconfirm.on'); }
+function skPdWa(phone) {
+  var p = String(phone || '').replace(/\D/g, '');
+  if (p.charAt(0) === '0') p = '62' + p.slice(1);
+  return /^62\d{8,13}$/.test(p) ? p : '';
+}
+function skPdPerson(label, name, phone, msg) {
+  var r = skEl('div', 'pdrow'), m = skEl('div', 'm'), p = skPdWa(phone);
+  m.appendChild(skEl('small', '', label));
+  m.appendChild(skEl('b', '', name || '-'));
+  m.appendChild(skEl('small', '', phone || '-'));
+  r.appendChild(m);
+  if (p) {
+    var a = skEl('a', 'lbtn', 'Cek di WhatsApp');
+    a.href = 'https://wa.me/' + p + '?text=' + encodeURIComponent(msg); a.target = '_blank'; a.rel = 'noopener';
+    a.setAttribute('aria-label', 'Cek di WhatsApp ke ' + (name || label));
+    r.appendChild(a);
+  }
+  return r;
+}
+function skPdCard(a, i) {
+  var box = skEl('div', 'card pdcard'), ms = a.matches || [];
+  box.style.setProperty('--i', String(i + 1));
+  box.setAttribute('data-id', a.id);
+  box.appendChild(skEl('h3', '', a.school));
+  box.appendChild(skEl('div', 'pdsub', a.area + ', daftar ' + skoStamp(a.created) + ' dengan ' + (a.via === 'Google' ? 'Google ' + a.email : 'nomor HP ' + a.phone)));
+  var mk = skEl('div', 'pdsub', 'Marketing: ');
+  mk.appendChild(skEl('b', '', a.marketing || 'belum diisi (aplikasi versi lama)'));
+  box.appendChild(mk);
+
+  var f = skEl('label', 'ofield'), sel = document.createElement('select');
+  f.appendChild(skEl('span', '', 'Sekolah di database'));
+  ms.forEach(function (m) { var o = document.createElement('option'); o.value = m.key; o.textContent = m.name + (m.sales ? ' (' + m.sales + ')' : ''); sel.appendChild(o); });
+  var on = document.createElement('option');
+  on.value = SKPD_NEW; on.textContent = 'Sekolah baru: ' + a.school; sel.appendChild(on);
+  var keep = SKPD.pick[a.id];
+  sel.value = keep && (keep === SKPD_NEW || ms.some(function (m) { return m.key === keep; })) ? keep : ms.length ? ms[0].key : SKPD_NEW;
+  f.appendChild(sel);
+  box.appendChild(f);
+
+  // what belongs to the school picked: who holds it, the contacts we already have
+  var mine = skEl('div');
+  box.appendChild(mine);
+  function drawPick() {
+    mine.textContent = '';
+    var m = ms.filter(function (x) { return x.key === sel.value; })[0], who = a.name + ' (' + (a.via === 'Google' ? a.email : a.phone) + ')';
+    if (!m) {
+      mine.appendChild(skEl('div', 'pdnote', ms.length ? 'Sekolah ini ditambahkan sebagai sekolah baru' + (a.marketing ? ', pegangan ' + a.marketing : '') + '.'
+        : 'Belum ada sekolah yang mirip di database. Setelah Approve, sekolah ini masuk sebagai sekolah baru' + (a.marketing ? ', pegangan ' + a.marketing : '') + '.'));
+      return;
+    }
+    if (m.sales && a.marketing && m.sales.toLowerCase() !== a.marketing.toLowerCase()) mine.appendChild(skEl('div', 'pdnote warn', m.name + ' dipegang ' + m.sales + ', pendaftar menyebut marketing ' + a.marketing + '. Pegangan sekolah tidak berubah otomatis.'));
+    else if (!m.sales && a.marketing) mine.appendChild(skEl('div', 'pdnote', 'Sekolah ini belum ada marketing. Setelah Approve jadi pegangan ' + a.marketing + '.'));
+    if ((m.known || []).length) {
+      mine.appendChild(skEl('div', 'pdcap', 'Kontak yang sudah kami punya'));
+      m.known.forEach(function (k) {
+        mine.appendChild(skPdPerson(k.label, k.name, k.phone, 'Halo ' + (k.name || 'Bapak/Ibu') + ', kami dari admin SNAPP. Ada pendaftaran akun SNAPP untuk ' + m.name + ' atas nama ' + who + '. Apakah benar orang ini dari sekolah Bapak/Ibu?'));
+      });
+      if (!m.same) mine.appendChild(skEl('div', 'pdnote warn', 'Nomor yang diketik pendaftar tidak ada di data kami. Jangan approve hanya lewat nomor pendaftar.'));
+    }
+  }
+  drawPick();
+
+  box.appendChild(skEl('div', 'pdcap', 'Nomor dari pendaftar'));
+  box.appendChild(skPdPerson('Kepala Sekolah', a.kepsek, a.kepsekPhone, 'Halo Bapak/Ibu ' + (a.kepsek || '') + ', kami dari admin SNAPP (Sadya Kersa). ' + (a.pic || a.name) + (a.role ? ' (' + a.role + ')' : '') +
+    ' mendaftarkan ' + a.school + ' di aplikasi SNAPP. Apakah benar beliau dari sekolah Bapak/Ibu? Setelah kami setujui, akun ini bisa melihat invoice dan kiriman sekolah.'));
+  box.appendChild(skPdPerson('PIC' + (a.role ? ', ' + a.role : ''), a.pic, a.picPhone, 'Halo ' + (a.pic || 'Bapak/Ibu') + ', terima kasih sudah daftar SNAPP untuk ' + a.school + '. Kami dari admin SNAPP, mau memastikan dulu: benar Bapak/Ibu ' +
+    (a.role ? a.role + ' ' : '') + 'di ' + a.school + '?'));
+
+  var act = skEl('div', 'pdact'), no = skEl('button', 'apbtn no', 'Tolak'), go = skEl('button', 'apbtn go', 'Approve');
+  no.type = 'button'; go.type = 'button';
+  act.appendChild(no); act.appendChild(go);
+  box.appendChild(act);
+  var conf = skEl('div', 'apconfirm'), ask = skEl('div', ''), row = skEl('div', 'row'), yes = skEl('button', 'lbtn2 primary', ''), back = skEl('button', 'lbtn', 'Batal'), err = skEl('div', 'omsg');
+  yes.type = 'button'; back.type = 'button';
+  row.appendChild(yes); row.appendChild(back);
+  conf.appendChild(ask); conf.appendChild(row); conf.appendChild(err);
+  box.appendChild(conf);
+  var mode = '';
+  function open(m) {
+    if (SKPD.busy) return;
+    mode = m;
+    var isNew = sel.value === SKPD_NEW, label = isNew ? a.school : sel.options[sel.selectedIndex].text;
+    ask.textContent = m === 'no' ? 'Tolak ' + a.school + '? Data login pendaftar ini dihapus.'
+      : isNew ? 'Sudah dicek lewat WhatsApp? ' + a.school + ' ditambahkan sebagai sekolah baru dan akun ini langsung aktif.'
+        : 'Sudah dicek lewat WhatsApp? Akun ini akan melihat invoice dan kiriman ' + label + '.';
+    yes.textContent = m === 'no' ? 'Ya, tolak' : 'Ya, approve';
+    err.className = 'omsg'; err.textContent = '';
+    conf.classList.add('on');
+    yes.focus();
+  }
+  function close() { conf.classList.remove('on'); (mode === 'no' ? no : go).focus(); }
+  sel.addEventListener('change', function () { SKPD.pick[a.id] = sel.value; conf.classList.remove('on'); drawPick(); });
+  go.addEventListener('click', function () { open('go'); });
+  no.addEventListener('click', function () { open('no'); });
+  back.addEventListener('click', close);
+  yes.addEventListener('click', function () { skPdDecide(a, mode === 'go' ? sel.value : '', mode === 'go', yes, back, sel, err); });
+  return box;
+}
+function skPdDecide(a, key, ok, yes, back, sel, err) {
+  if (SKPD.busy) return;
+  SKPD.busy = a.id; SKPD.seq++;
+  var label = yes.textContent;
+  [yes, back, sel].forEach(function (b) { b.disabled = true; });
+  yes.textContent = ok ? 'Menyimpan...' : 'Menolak...';
+  err.className = 'omsg'; err.textContent = '';
+  google.script.run.withSuccessHandler(function (r) {
+    SKPD.busy = '';
+    delete SKPD.pick[a.id];
+    if (SKPD.data) SKPD.data.waiting = (SKPD.data.waiting || []).filter(function (x) { return x.id !== a.id; });
+    skPdBadge(SKPD.data ? SKPD.data.waiting.length : 0);
+    skPdRender();
+    skPdMsg('ok', !ok ? a.school + ' ditolak.' : r && r.baru ? r.name + ' ditambahkan sebagai sekolah baru. Akun SNAPP-nya sudah aktif.' : 'Akun SNAPP untuk ' + (r && r.name || a.school) + ' sudah aktif.');
+    document.getElementById('v-pendaftar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    skPdOpen(true);
+  }).withFailureHandler(function (e) {
+    SKPD.busy = '';
+    [yes, back, sel].forEach(function (b) { b.disabled = false; });
+    yes.textContent = label;
+    err.className = 'omsg err';
+    err.textContent = 'Belum tersimpan: ' + skoMsg(e);
+  }).putusPendaftar(a.id, key, ok);
+}
+function skPdRender() {
+  var d = SKPD.data, list = document.getElementById('pdList'), w = (d && d.waiting) || [], dn = (d && d.decided) || [];
+  list.textContent = '';
+  if (!d) return;
+  document.getElementById('pdSub').textContent = w.length ? w.length + ' sekolah menunggu approval' : 'Tidak ada sekolah yang menunggu';
+  w.forEach(function (a, i) { list.appendChild(skPdCard(a, i)); });
+  if (!w.length) { var c = skEl('div', 'card'); c.appendChild(skEl('div', 'oempty', 'Semua pendaftar sudah diputuskan. Pendaftar baru muncul di sini dan di email Mas Firman.')); list.appendChild(c); }
+  var t = document.getElementById('pdDone');
+  t.textContent = '';
+  document.getElementById('pdDoneCard').hidden = !dn.length;
+  if (!dn.length) return;
+  var th = skEl('thead'), hr = skEl('tr'), tb = skEl('tbody');
+  ['Sekolah', 'Status', 'Diputuskan', 'Oleh', 'Marketing'].forEach(function (h) { hr.appendChild(skEl('th', '', h)); });
+  th.appendChild(hr); t.appendChild(th);
+  dn.forEach(function (a) {
+    var tr = skEl('tr'), st = skEl('td');
+    tr.appendChild(skEl('td', '', a.keyName || a.school));
+    st.appendChild(skEl('span', 'tag ' + (a.status === 'Aktif' ? 'ok' : 'no'), a.status === 'Aktif' ? 'Disetujui' : a.status));
+    tr.appendChild(st);
+    tr.appendChild(skEl('td', '', skoStamp(a.decided)));
+    tr.appendChild(skEl('td', '', a.decidedBy || '-'));
+    tr.appendChild(skEl('td', '', a.marketing || '-'));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+}
+document.getElementById('pdReload').addEventListener('click', function () { skPdMsg('', ''); skPdOpen(false); });
+// A sign-up that arrives while the dashboard is open: asked again when the window comes back to the front and every
+// 2 minutes while it is looked at.
+function skPdWatch() { if (SKD.signup && SKPD.asked && !document.hidden && !SKPD.busy && Date.now() - SKPD.at > 45000) skPdOpen(true); }
+document.addEventListener('visibilitychange', skPdWatch);
+setInterval(skPdWatch, 120000);
 
 // ---------- Aplikasi (7 Nov, Firman: "data hasil inputan di apps baik sales, dan snapp bisa kita lihat") ----------
 // ---------- Insentif marketing (9 Nov, Firman's sheet: per marketing per bulan, from the sales app) ----------
