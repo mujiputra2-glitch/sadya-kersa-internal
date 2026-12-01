@@ -699,6 +699,7 @@ html:has(.loader:not(.off)){overflow:hidden}
           <button class="tab" data-tab="insight">Insight bulanan<small>Ringkasan per bulan dan sarannya</small></button>
           <button class="tab" data-tab="sekolah">Sekolah<small>Database sekolah dan invoicenya</small></button>
           <button class="tab" data-tab="piutang" data-armode="unpaid">Aging invoice<span class="count" id="piutangCount" hidden></span><small>Invoice belum lunas dan pengingat</small></button>
+          <button class="tab" data-tab="modal">Modal kerja<small>Modal tertahan di invoice dan rencana per bulan</small></button>
           <button class="tab" data-tab="insentif">Insentif marketing<small>Gaji dan insentif per sales per bulan</small></button>
           <button class="tab" data-tab="approval">Approval<span class="count" id="approvalCount" hidden></span><small>Order yang menunggu persetujuan</small></button>
           <button class="tab" data-tab="pendaftar" hidden>Pendaftar SNAPP<span class="count" id="pendaftarCount" hidden></span><small>Sekolah yang daftar SNAPP, approve atau tolak</small></button>
@@ -726,6 +727,7 @@ html:has(.loader:not(.off)){overflow:hidden}
     <li data-cost data-margin><b>Margin</b> 2023 to 2024: Nett - Cash Back - HPP. 2025: Nett - CB Sekolah - Insentif - CB Marketing - HPP. 2026: Net Invoice - CB Sekolah - CB Marketing - Insentif - HPP.</li>
     <li data-cost data-margin>Setiap baris dihitung ulang dengan rumus barisnya sendiri di file asli. PPh 22 yang ditulis "0,5%" dibaca 0,5%.</li>
     <li data-cost><b>Piutang</b>: invoice yang belum lunas. Umur = hari sejak tanggal order (waktu kirim + jangka waktu bayar). Jatuh tempo sekolah 30 hari setelah barang diterima (SNAPP). Invoice 2023 dan 2024 dihitung lunas.</li>
+    <li data-cost data-margin><b>Modal kerja</b>: HPP invoice yang belum dibayar sekolah, dari tanggal order sampai uang masuk. Belum dibayar lebih dari 90 hari = modal macet.</li>
     <li>Tahun mengikuti tanggal transaksi. Perbandingan tahun lalu memakai periode yang sama.</li>
   </ul>
 </div>
@@ -834,6 +836,33 @@ html:has(.loader:not(.off)){overflow:hidden}
       </div>
       <div class="arnote" id="noteAr"></div>
       <div class="twrap" style="max-height:620px"><table id="tblAr"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-modal">
+    <div class="grid kpis k4" id="kpisModal"></div>
+    <div class="arnote" id="noteModal" style="margin-top:16px;margin-bottom:0"></div>
+    <div class="grid half">
+      <div class="card lift" style="--i:4">
+        <div class="chead"><div><h3>Modal tertahan 12 bulan terakhir</h3><p>Posisi tertinggi tiap bulan. Oranye berarti macet lebih dari 90 hari</p></div></div>
+        <div class="cbox"><canvas id="cModal"></canvas><div class="empty" id="eModal">Belum ada invoice dengan tanggal order</div></div>
+      </div>
+      <div class="card lift" style="--i:5">
+        <div class="chead"><div><h3>Rencana modal per bulan</h3><p id="pModalPlan">Kalau pola bayar sekolah sama dengan 12 bulan terakhir</p></div></div>
+        <div class="cbox"><canvas id="cModalPlan"></canvas><div class="empty" id="eModalPlan">Belum ada penjualan 12 bulan terakhir untuk dijadikan pola</div></div>
+      </div>
+    </div>
+    <div class="card" style="--i:6;margin-top:16px">
+      <div class="tools">
+        <span class="flabel">Target penjualan setahun</span>
+        <input id="modalTarget" class="msel" style="cursor:text;width:150px" inputmode="text" autocomplete="off" placeholder="contoh: 12 M" aria-label="Target penjualan setahun">
+        <span class="info" id="infoModalPlan"></span>
+      </div>
+      <div class="twrap"><table id="tblModalPlan"></table></div>
+    </div>
+    <div class="card" style="--i:7;margin-top:16px">
+      <div class="tools"><span class="flabel">Kecepatan bayar sekolah</span><span class="info" id="infoModalSchool"></span></div>
+      <div class="twrap"><table id="tblModalSchool"></table></div>
     </div>
   </section>
 
@@ -1180,7 +1209,7 @@ var SK_ICONS = {
 // ---------- state ----------
 var SKD = {
   P: null, rows: [], groups: [], sel: {}, metric: 'invoice', tab: 'ringkasan', charts: {}, kpiShown: {},
-  school: { sort: 'value', dir: -1, q: '' }, ar: { sort: 'age', dir: -1, mode: 'unpaid' }, data: { page: 0, q: '' }, firstRender: true
+  school: { sort: 'value', dir: -1, q: '' }, ar: { sort: 'age', dir: -1, mode: 'unpaid' }, data: { page: 0, q: '' }, modal: { sort: 'hold', dir: -1 }, firstRender: true
 };
 
 // ---------- formatting ----------
@@ -1460,6 +1489,7 @@ function skRender() {
   if (SKD.tab === 'ringkasan') skRenderSummary(rows);
   if (SKD.tab === 'sekolah') skRenderSchools(rows);
   if (SKD.tab === 'piutang') skRenderAr(rows);
+  if (SKD.tab === 'modal') skRenderModal();
   if (SKD.tab === 'data') { SKD.data.page = 0; skRenderData(rows); }
   SKD.firstRender = false;
 }
@@ -2208,6 +2238,272 @@ function skRenderData(rows) {
   document.getElementById('pgNext').disabled = st.page >= pages - 1;
 }
 
+// ---------- Modal kerja (1 Dec 2026) ----------
+// Firman, 1 Dec 2026: how much modal to prepare each month, when one school pays very late and the BOS months are slow.
+// Counted per invoice, never from an average aging: the cost of goods (HPP) of an invoice is held from its order date
+// until the school pays. Money held longer than SKM.MACET days is shown apart as "modal macet", so one late school
+// cannot bend the normal need. Assumption (said on the page): goods are paid on the order date, vendor tempo not counted.
+// ---------- MODAL CORE (pure; tools/check_modal.node.js runs this block as it is) ----------
+var SKM = { MACET: 90, CEPAT: 14, NORMAL: 45, MDAYS: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] };
+SKM.day = function (n) { return n ? Math.floor(Date.UTC(Math.floor(n / 10000), Math.floor(n / 100) % 100 - 1, n % 100) / 864e5) : null; };
+SKM.ymd = function (day) { var d = new Date(day * 864e5); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+SKM.median = function (a) {
+  if (!a.length) return null;
+  var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1;
+  return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2);
+};
+// "12 M", "800 jt", "1,5 M", "12.000.000.000" -> rupiah. 0 when it is not an amount.
+SKM.parseRp = function (t) {
+  var s = String(t == null ? '' : t).toLowerCase().replace(/rp/g, '').replace(/\s+/g, ''), mul = 1;
+  var m = /(miliar|milyar|m)$/.exec(s);
+  if (m) mul = 1e9; else if ((m = /(juta|jt)$/.exec(s))) mul = 1e6; else if ((m = /(ribu|rb)$/.exec(s))) mul = 1e3;
+  if (m) s = s.slice(0, s.length - m[0].length);
+  if (mul === 1) s = s.replace(/[.,]/g, ''); // plain rupiah: dots and commas are thousand marks
+  else if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); // "1,5 M", "1.250,5 jt"
+  var v = /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) * mul : 0;
+  return v > 0 && isFinite(v) ? Math.round(v) : 0;
+};
+// One entry per invoice with an order date: s = order day, e = the day the money came in (null while unpaid),
+// days = how long the modal was held (up to today while unpaid). known = false for a paid invoice without a
+// usable payment date: it holds nothing and is left out of the payment speed.
+SKM.prep = function (list, today) {
+  var t = SKM.day(today), out = [];
+  (list || []).forEach(function (o) {
+    var s = SKM.day(o.date);
+    if (s === null || t === null || s > t) return;
+    var p = o.unpaid ? null : SKM.day(o.paid), ok = !!o.unpaid || (p !== null && p >= s), e = o.unpaid ? null : (ok ? p : s);
+    out.push({ school: o.school || '', s: s, e: e, days: (e === null ? t : e) - s, known: ok, unpaid: !!o.unpaid, hpp: +o.hpp || 0, amount: +o.amount || 0 });
+  });
+  return out;
+};
+// Modal held on each day from..to: normal (held up to MACET days so far) and late (held longer than that).
+SKM.series = function (inv, from, to) {
+  var normal = [], late = [], i;
+  for (i = from; i <= to; i++) { normal.push(0); late.push(0); }
+  inv.forEach(function (o) {
+    if (!o.hpp) return;
+    var end = o.e === null ? to + 1 : o.e, cut = o.s + SKM.MACET + 1; // cut = the first day counted as macet
+    for (var d = Math.max(o.s, from); d < end && d <= to; d++) { if (d < cut) normal[d - from] += o.hpp; else late[d - from] += o.hpp; }
+  });
+  return { normal: normal, late: late };
+};
+// The 12 months ending with today's month. peak = the most modal held on one day of the month, avg = the daily
+// average, normal + late = peak: how much of the peak was macet on that day (of two equal days, the one with more macet).
+SKM.months = function (inv, today) {
+  var y = Math.floor(today / 10000), m = Math.floor(today / 100) % 100, t = SKM.day(today), out = [];
+  var first = Math.floor(Date.UTC(y, m - 12, 1) / 864e5), ser = SKM.series(inv, first, t);
+  for (var k = 11; k >= 0; k--) {
+    var a = Math.floor(Date.UTC(y, m - 1 - k, 1) / 864e5), b = Math.min(t, Math.floor(Date.UTC(y, m - k, 1) / 864e5) - 1);
+    var sum = 0, peak = 0, peakDay = a, late = 0;
+    for (var d = a; d <= b; d++) {
+      var lv = ser.late[d - first], tot = ser.normal[d - first] + lv;
+      sum += tot; if (tot > peak || (tot === peak && lv > late)) { peak = tot; peakDay = d; late = lv; }
+    }
+    var ym = SKM.ymd(a);
+    out.push({ y: Math.floor(ym / 10000), m: Math.floor(ym / 100) % 100, avg: sum / (b - a + 1), peak: peak, peakDay: SKM.ymd(peakDay),
+      normal: peak - late, late: late, end: ser.normal[b - first] + ser.late[b - first] });
+  }
+  return out;
+};
+// Today: tied = HPP of unpaid invoices up to MACET days old, late = HPP of the older ones (modal macet).
+SKM.now = function (inv, today) {
+  var t = SKM.day(today), r = { tied: 0, late: 0, nTied: 0, nLate: 0, lateSchools: 0, oldest: 0 }, seen = {};
+  inv.forEach(function (o) {
+    if (!o.unpaid) return;
+    if (t - o.s > SKM.MACET) {
+      r.late += o.hpp; r.nLate++; if (t - o.s > r.oldest) r.oldest = t - o.s;
+      if (!seen[o.school]) { seen[o.school] = 1; r.lateSchools++; }
+    } else { r.tied += o.hpp; r.nTied++; }
+  });
+  return r;
+};
+// Per school, from the invoices ordered in the last `span` days (two years) plus anything still unpaid.
+// cls: macet (an unpaid invoice older than MACET days), cepat / normal / lambat by the school's own median days,
+// baru when it has not paid an invoice yet.
+SKM.schools = function (inv, today, span) {
+  var t = SKM.day(today), since = t - (span || 730), by = {};
+  inv.forEach(function (o) {
+    if (o.s < since && !o.unpaid) return;
+    var x = by[o.school] || (by[o.school] = { school: o.school, n: 0, days: [], max: 0, open: 0, tied: 0, late: 0, nLate: 0 });
+    x.n++;
+    if (o.unpaid) { x.open++; if (t - o.s > SKM.MACET) { x.late += o.hpp; x.nLate++; } else x.tied += o.hpp; }
+    else if (o.known) x.days.push(o.days);
+    if ((o.unpaid || o.known) && o.days > x.max) x.max = o.days;
+  });
+  return Object.keys(by).map(function (k) {
+    var x = by[k], med = SKM.median(x.days);
+    return { school: x.school, n: x.n, paid: x.days.length, median: med, max: x.max, open: x.open, tied: x.tied, late: x.late,
+      cls: x.nLate ? 'macet' : med === null ? 'baru' : med <= SKM.CEPAT ? 'cepat' : med <= SKM.NORMAL ? 'normal' : 'lambat' };
+  });
+};
+// The plan for one year: the 12 complete months before today's month, laid on a calendar year that repeats (so
+// what is still unpaid in December carries into January) and scaled to `target` (sales for the year; 0 = as it was).
+// Each invoice keeps its own order date and its own days to pay. An unpaid one is taken as its school's usual days
+// (median), or its age so far when that is longer. A school with an invoice past MACET days in those 12 months is
+// "slow": everything it buys is kept out of the normal need, so one late school cannot bend the plan.
+// Per month: sales and buy (HPP) by order month (every school), need = the most modal held on one day by the
+// schools that pay within MACET days, extra = what the slow schools add on top if they do the same again.
+SKM.plan = function (inv, today, target) {
+  var y = Math.floor(today / 10000), m = Math.floor(today / 100) % 100;
+  var from = Math.floor(Date.UTC(y - 1, m - 1, 1) / 864e5), to = Math.floor(Date.UTC(y, m - 1, 1) / 864e5) - 1;
+  var pat = inv.filter(function (o) { return o.s >= from && o.s <= to; });
+  var base = pat.reduce(function (s, o) { return s + o.amount; }, 0);
+  if (!(base > 0)) return null;
+  var scale = target > 0 ? target / base : 1, all = [], per = {};
+  inv.forEach(function (o) { if (o.unpaid || !o.known) return; all.push(o.days); (per[o.school] || (per[o.school] = [])).push(o.days); });
+  var medAll = SKM.median(all) || 0, off = [0], normal = [], late = [], months = [], i;
+  for (i = 0; i < 11; i++) off.push(off[i] + SKM.MDAYS[i]);
+  for (i = 0; i < 365; i++) { normal.push(0); late.push(0); }
+  for (i = 0; i < 12; i++) months.push({ m: i + 1, sales: 0, buy: 0, avg: 0, need: 0, extra: 0 });
+  var len = function (o) { return o.unpaid ? Math.max(o.days, per[o.school] ? SKM.median(per[o.school]) : medAll) : o.known ? o.days : medAll; }, slow = {};
+  pat.forEach(function (o) { if (len(o) > SKM.MACET) slow[o.school] = 1; });
+  pat.forEach(function (o) {
+    var ym = SKM.ymd(o.s), mo = Math.floor(ym / 100) % 100 - 1, pos = off[mo] + Math.min(ym % 100, SKM.MDAYS[mo]) - 1; // 29 Feb counts as 28 Feb
+    var n = len(o), h = o.hpp * scale, held = slow[o.school] ? late : normal;
+    months[mo].sales += o.amount * scale; months[mo].buy += h;
+    for (var d = 0; d < n; d++) held[(pos + d) % 365] += h;
+  });
+  months.forEach(function (x, k) {
+    var sum = 0, pn = 0, pt = 0;
+    for (var d = off[k]; d < off[k] + SKM.MDAYS[k]; d++) { sum += normal[d]; if (normal[d] > pn) pn = normal[d]; if (normal[d] + late[d] > pt) pt = normal[d] + late[d]; }
+    x.avg = sum / SKM.MDAYS[k]; x.need = pn; x.extra = pt - pn;
+  });
+  var top = months.reduce(function (a, b) { return b.need > a.need ? b : a; });
+  return { from: SKM.ymd(from), to: SKM.ymd(to), base: base, target: base * scale, scale: scale, months: months, top: top.m,
+    buy: months.reduce(function (s, x) { return s + x.buy; }, 0), slow: Object.keys(slow).sort() };
+};
+// ---------- END MODAL CORE ----------
+var SK_MODAL_CLS = { macet: ['no', 'Macet'], lambat: ['warn', 'Lambat'], normal: ['', 'Normal'], cepat: ['ok', 'Cepat'], baru: ['', 'Baru'] };
+var SK_MONTHS_LONG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+// One entry per invoice from every row (no filters: the plan needs all years and both paid and unpaid).
+function skModalInvoices() {
+  var by = {};
+  SKD.rows.forEach(function (r) {
+    var k = skInvKey(r), o = by[k] || (by[k] = { school: skDict('school', r[SKI.SCHOOL]), date: 0, paid: 0, unpaid: false, hpp: 0, amount: 0 });
+    o.hpp += r[SKI.HPP]; o.amount += r[SKI.INVOICE];
+    if (!r[SKI.LUNAS]) o.unpaid = true; else if (r[SKI.PAID] > o.paid) o.paid = r[SKI.PAID];
+    if (r[SKI.DATE] && (!o.date || r[SKI.DATE] < o.date)) o.date = r[SKI.DATE];
+  });
+  return Object.keys(by).map(function (k) { return by[k]; });
+}
+function skModalBars(id, labels, a, b, foot) {
+  // on a phone twelve amounts overlap, so only the tallest bar carries its amount there
+  var narrow = window.innerWidth <= 760, max = a[1].reduce(function (m, v, i) { return Math.max(m, Math.round(v) + Math.round(b[1][i])); }, 0);
+  var bar = function (label, data, color) { return { label: label, data: data.map(Math.round), backgroundColor: color, borderRadius: 4, borderSkipped: 'start', maxBarThickness: 44 }; };
+  skMakeOrUpdate(id, {
+    type: 'bar',
+    data: { labels: labels, datasets: [bar(a[0], a[1], SK_AGE_OK), bar(b[0], b[1], SK_AGE_LATE[1])] },
+    options: {
+      responsive: true, maintainAspectRatio: false, layout: { padding: { top: 22 } }, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, skTotals: { fmt: function (v) { return narrow && v < max ? '' : skRp(v); } },
+        tooltip: skTooltip({ callbacks: { label: function (c) { return ' ' + skRpFull(c.parsed.y || 0) + '   ' + c.dataset.label; }, footer: function (items) { return foot(items[0].dataIndex); } } }) },
+      scales: { x: { stacked: true, grid: { display: false }, border: { color: '#d8dde6' }, ticks: { color: '#475569', font: { weight: '600' } } },
+        y: Object.assign(skScale(true), { stacked: true, beginAtZero: true }) }
+    }
+  });
+}
+function skRenderModal() {
+  var today = +String(SKD.P.today || '').replace(/-/g, ''), inv = SKM.prep(skModalInvoices(), today);
+  var now = SKM.now(inv, today), months = SKM.months(inv, today);
+  var inp = document.getElementById('modalTarget');
+  if (!inp.getAttribute('data-ready')) { inp.setAttribute('data-ready', '1'); try { inp.value = localStorage.getItem('skModalTarget') || ''; } catch (e) { inp.value = ''; } }
+  var typed = inp.value.trim(), target = SKM.parseRp(typed), plan = SKM.plan(inv, today, target);
+  var peak = months.reduce(function (a, b) { return b.peak > a.peak ? b : a; }), top = plan ? plan.months[plan.top - 1] : null;
+  var ym = function (n) { return SK_MONTHS[Math.floor(n / 100) % 100 - 1] + ' ' + Math.floor(n / 10000); };
+
+  var box = document.getElementById('kpisModal');
+  skKpi(box, 'md1', { label: 'Modal tertahan hari ini', icon: 'invoice', bg: '#e8f0fc', fg: '#1c5cab', value: now.tied, fmt: skRp,
+    sub: [{ bold: skNum(now.nTied), after: ' invoice belum dibayar, umur sampai ' + SKM.MACET + ' hari' }] }, 0);
+  skKpi(box, 'md2', { label: 'Modal macet', icon: 'ar', bg: '#fbeaea', fg: '#b42323', value: now.late, fmt: skRp,
+    sub: now.nLate ? [{ bold: skNum(now.nLate), after: ' invoice di ' + skNum(now.lateSchools) + ' sekolah, paling lama ' + skNum(now.oldest) + ' hari' }] : [{ text: 'Tidak ada invoice lewat ' + SKM.MACET + ' hari' }] }, 1);
+  skKpi(box, 'md3', { label: 'Puncak 12 bulan terakhir', icon: 'margin', bg: '#efeafb', fg: '#4a3aa7', value: peak.peak, fmt: skRp,
+    sub: [{ text: peak.peak ? 'pada ' + skDate(peak.peakDay) : 'Belum ada data' }] }, 2);
+  skKpi(box, 'md4', { label: 'Kebutuhan modal tertinggi', icon: 'count', bg: '#fdeee7', fg: '#b4471c', value: top ? top.need : 0, fmt: skRp,
+    sub: [{ text: top ? 'bulan ' + SK_MONTHS_LONG[top.m - 1] + ', di luar cadangan macet' : 'Belum ada pola untuk dihitung' }] }, 3);
+
+  var note = document.getElementById('noteModal');
+  note.textContent = '';
+  note.appendChild(document.createTextNode('Modal dihitung per invoice dari harga beli barang (HPP), sejak tanggal order sampai sekolah membayar. Invoice yang belum dibayar lebih dari ' + SKM.MACET + ' hari dihitung terpisah sebagai '));
+  note.appendChild(skEl('b', '', 'modal macet'));
+  note.appendChild(document.createTextNode('. Belum termasuk tempo dari vendor, cashback, gaji dan biaya operasional.'));
+
+  skEmpty('eModal', !inv.length);
+  skModalBars('cModal', months.map(function (x) { return SK_MONTHS[x.m - 1] + ' ' + String(x.y).slice(2); }),
+    ['Modal tertahan', months.map(function (x) { return x.normal; })], ['Macet lebih dari ' + SKM.MACET + ' hari', months.map(function (x) { return x.late; })],
+    function (i) { return 'Rata-rata bulan ini ' + skRpFull(months[i].avg); });
+
+  skEmpty('eModalPlan', !plan);
+  document.getElementById('pModalPlan').textContent = plan
+    ? 'Kalau pola bayar sekolah sama dengan ' + ym(plan.from) + ' sampai ' + ym(plan.to) + '. Oranye: cadangan kalau ' + (plan.slow.length ? skNum(plan.slow.length) + ' sekolah yang lewat ' + SKM.MACET + ' hari telat lagi' : 'ada sekolah yang macet')
+    : 'Kalau pola bayar sekolah sama dengan 12 bulan terakhir';
+  var pm = plan ? plan.months : [];
+  skModalBars('cModalPlan', pm.map(function (x) { return SK_MONTHS[x.m - 1]; }),
+    ['Modal normal', pm.map(function (x) { return x.need; })], ['Cadangan macet', pm.map(function (x) { return x.extra; })],
+    function (i) { return 'Belanja barang bulan ini ' + skRpFull(pm[i].buy); });
+
+  document.getElementById('infoModalPlan').textContent = !plan ? 'Belum ada penjualan 12 bulan terakhir untuk dijadikan pola.'
+    : typed && !target ? 'Angka tidak terbaca. Contoh: 12 M, 800 jt atau 12.000.000.000.'
+    : target ? 'Target ' + skRp(plan.target) + ' = ' + skNum(plan.scale, 1) + ' kali penjualan 12 bulan terakhir (' + skRp(plan.base) + ').'
+    : 'Kosong = sama dengan penjualan 12 bulan terakhir (' + skRp(plan.base) + ').';
+  var tp = document.getElementById('tblModalPlan');
+  tp.textContent = '';
+  if (plan) {
+    // the answer first, so a phone shows it without scrolling sideways
+    skSortHead(tp, [{ label: 'Bulan' }, { label: 'Modal disiapkan', num: true }, { label: 'Cadangan macet', num: true }, { label: 'Penjualan', num: true }, { label: 'Belanja barang', num: true }], {}, function () {});
+    var tb = skEl('tbody'), tot = { sales: 0, buy: 0, extra: 0 };
+    pm.forEach(function (x) {
+      var tr = skEl('tr'), td = skEl('td', '', SK_MONTHS_LONG[x.m - 1]);
+      if (x.m === plan.top && x.need > 0) { td.appendChild(document.createTextNode(' ')); td.appendChild(skEl('span', 'tag warn', 'paling tinggi')); }
+      tr.appendChild(td);
+      // a plan, so rounded amounts (Rp 813 jt), never to the rupiah
+      var tn = skEl('td', 'num'); tn.appendChild(skEl('b', '', skRp(x.need))); tr.appendChild(tn);
+      tr.appendChild(skEl('td', 'num' + (x.extra >= 1 ? '' : ' muted'), x.extra >= 1 ? skRp(x.extra) : '-'));
+      tr.appendChild(skEl('td', 'num', skRp(x.sales)));
+      tr.appendChild(skEl('td', 'num', skRp(x.buy)));
+      tb.appendChild(tr);
+      tot.sales += x.sales; tot.buy += x.buy; if (x.extra > tot.extra) tot.extra = x.extra;
+    });
+    var tr = skEl('tr');
+    tr.appendChild(skEl('td', '', 'Setahun'));
+    tr.appendChild(skEl('td', 'num', 'tertinggi ' + skRp(top.need)));
+    tr.appendChild(skEl('td', 'num' + (tot.extra >= 1 ? '' : ' muted'), tot.extra >= 1 ? 'tertinggi ' + skRp(tot.extra) : '-'));
+    tr.appendChild(skEl('td', 'num', skRp(tot.sales)));
+    tr.appendChild(skEl('td', 'num', skRp(tot.buy)));
+    tb.appendChild(tr);
+    tp.appendChild(tb);
+  }
+
+  var st = SKD.modal, list = SKM.schools(inv, today);
+  var get = { name: function (o) { return o.school; }, median: function (o) { return o.median === null ? -1 : o.median; }, max: function (o) { return o.max; }, n: function (o) { return o.n; },
+    tied: function (o) { return o.tied; }, late: function (o) { return o.late; }, hold: function (o) { return o.tied + o.late; } };
+  var f = get[st.sort] || get.hold;
+  list.sort(function (a, b) { var x = f(a), y = f(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir || (b.tied + b.late) - (a.tied + a.late) || b.n - a.n || a.school.localeCompare(b.school); });
+  var ts = document.getElementById('tblModalSchool');
+  ts.textContent = '';
+  skSortHead(ts, [{ label: 'Sekolah', key: 'name' }, { label: 'Kelompok' }, { label: 'Biasanya bayar', key: 'median', num: true }, { label: 'Paling lama', key: 'max', num: true }, { label: 'Invoice', key: 'n', num: true },
+    { label: 'Modal tertahan', key: 'tied', num: true }, { label: 'Modal macet', key: 'late', num: true }], st, skRenderModal);
+  var tb2 = skEl('tbody');
+  list.slice(0, 300).forEach(function (o) {
+    var tr = skEl('tr'), c = SK_MODAL_CLS[o.cls], tk = skEl('td');
+    tr.appendChild(skEl('td', '', o.school));
+    tk.appendChild(skEl('span', 'tag ' + c[0], c[1])); tr.appendChild(tk);
+    tr.appendChild(skEl('td', 'num' + (o.median === null ? ' muted' : ''), o.median === null ? '-' : skNum(o.median) + ' hari'));
+    tr.appendChild(skEl('td', 'num', skNum(o.max) + ' hari'));
+    tr.appendChild(skEl('td', 'num', skNum(o.n)));
+    tr.appendChild(skEl('td', 'num' + (o.tied ? '' : ' muted'), o.tied ? skRpFull(o.tied) : '-'));
+    tr.appendChild(skEl('td', 'num' + (o.late ? '' : ' muted'), o.late ? skRpFull(o.late) : '-'));
+    tb2.appendChild(tr);
+  });
+  ts.appendChild(tb2);
+  document.getElementById('infoModalSchool').textContent = skNum(list.length) + ' sekolah, dari invoice 24 bulan terakhir. Cepat: sampai ' + SKM.CEPAT + ' hari. Normal: sampai ' + SKM.NORMAL +
+    ' hari. Lambat: lebih dari ' + SKM.NORMAL + ' hari. Macet: ada invoice belum dibayar lebih dari ' + SKM.MACET + ' hari.';
+}
+document.getElementById('modalTarget').addEventListener('input', function (e) {
+  try { localStorage.setItem('skModalTarget', e.target.value); } catch (x) { /* blocked: the target lives only while the page is open */ }
+  clearTimeout(SKD.modalT);
+  SKD.modalT = setTimeout(function () { if (SKD.tab === 'modal' && SKD.P) skRenderModal(); }, 350);
+});
+
 // ---------- wiring ----------
 // ---------- access (web version only) ----------
 // p.access comes from the dashboard API (dashboard.sadyakersa.com): the tabs this email may open
@@ -2251,6 +2547,8 @@ function skAccess(a) {
 }
 function skMay(name) {
   if (name === 'pendaftar') return !!SKD.signup; // only the emails that may approve SNAPP sign-ups (30 Nov)
+  // Modal kerja (1 Dec) is built from HPP, so never for an email that gets its rows without cost (admin, investor)
+  if (name === 'modal') return !SKD.noCost && (!SKD.allow || !!SKD.allow.modal);
   if (name === 'persiapan') return !SKD.allow || !!(SKD.allow.persiapan || SKD.allow.order || SKD.allow.approval);
   return !SKD.allow || !!SKD.allow[name];
 }
@@ -2303,7 +2601,7 @@ function skShowTab(name, el) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   // The greeting lives on Ringkasan; the monthly insight covers the whole business, so no filters there.
   document.getElementById('hero').style.display = name === 'ringkasan' ? '' : 'none';
-  document.getElementById('filters').style.display = ['insight', 'order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar'].indexOf(name) >= 0 ? 'none' : '';
+  document.getElementById('filters').style.display = ['insight', 'order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar', 'modal'].indexOf(name) >= 0 ? 'none' : '';
   if (name === 'insight') { skLoadInsight(SKIN.ym); return; }
   if (name === 'aplikasi') { skAxOpen(false); return; }
   if (name === 'insentif') { skInOpen(false); return; }
