@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<script>window.SKX_API = {"url":"https://script.google.com/macros/s/AKfycbwzm6vI7CH0DHvUhK8n6pCoSvNnOQgrvN453tYC5upts-OmrElAP5eH-1k0rrLAGQy5/exec","version":"1.9.2","mode":"prod","privacy":"https://internal.sadyakersa.com/privasi/"};</script>
+<script>window.SKX_API = {"url":"https://script.google.com/macros/s/AKfycbwzm6vI7CH0DHvUhK8n6pCoSvNnOQgrvN453tYC5upts-OmrElAP5eH-1k0rrLAGQy5/exec","version":"1.9.3","mode":"prod","privacy":"https://internal.sadyakersa.com/privasi/"};</script>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -1033,6 +1033,24 @@
   .asgf .btnrow { margin-top: 6px; }
   .asgf .err { margin: 0 0 6px; }
   .asgl { display: flex; flex-direction: column; gap: 8px; }
+  .impb { width: 100%; margin: 2px 0 12px; justify-content: center; white-space: normal; text-align: center; }
+  .impf { display: inline-flex; margin-top: 10px; }
+  .asgf.impk { bottom: -28px; padding-bottom: 28px; }
+  .impk .btnrow > .btn:first-child { flex: 0 1 auto; }
+  .impk .btnrow > .btn:last-child { flex: 1 1 55%; }
+  .impc { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; }
+  .impc span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; color: var(--muted); }
+  .impc b { font-size: 15px; color: var(--ink); }
+  .impc .new { border-color: var(--teal); }
+  .impc .new b { color: var(--teal); }
+  .impg { margin: 18px 2px 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .impv { display: flex; flex-direction: column; gap: 8px; }
+  .impr { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .impr b { font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
+  .impr > span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .impr .impw, .asgr .impw { color: var(--warn); }
+  .impd { margin-top: 10px; }
+  .impd summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
   .asgr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; text-align: left; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
   .asgr::before { content: ''; flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--field); background: #fff; box-sizing: border-box; }
   .asgr.on { border-color: var(--teal); background: var(--tint); }
@@ -4438,6 +4456,7 @@ $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet'))
 function addSchoolSheet(fromLog) {
   openSheet('<h2>Sekolah baru</h2><p class="muted small" style="margin-top:-4px">Sekolah prospek yang belum ada di daftar. ' +
     (isMgr(SKA.data) ? 'Masuk daftar sebagai Belum ada sales. ' + (canAssign(SKA.data) ? 'Pilih salesnya dari layar sekolah itu.' : 'Isi nama sales di Sales Tracker, kolom Sales.') : 'Langsung menjadi pegangan Anda.') + '</p>' +
+    (isMgr(SKA.data) && !fromLog ? '<button class="btn impb" onclick="importSheet()">Impor banyak sekolah dari Excel</button>' : '') +
     '<div class="field"><label for="nsName">Nama sekolah</label><input id="nsName" type="text" placeholder="Contoh: SMPN 2 Cimahi" oninput="nsHint()" value="' + esc(fromLog && SKA.form ? SKA.form.q : '') + '"><div id="nsHint"></div></div>' +
     '<div class="field"><label for="nsType">Jenjang</label><select id="nsType"><option value="">Pilih</option>' + ['TK / KB / PAUD', 'SD', 'SMP', 'SMA', 'SMK', 'PKBM', 'SLB', 'Lainnya'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label for="nsStud">Jumlah siswa <span class="muted small">(boleh kosong)</span></label><input id="nsStud" type="text" inputmode="numeric" placeholder="Contoh: 640"></div>' +
@@ -4474,6 +4493,122 @@ function saveSchool(fromLog, force) {
       render();
     });
   }).catch(function (e) { busy(false); var el = $('nsErr'); if (el) { el.textContent = e.message; el.classList.remove('hide'); } else toast(e.message); });
+}
+
+// ---------- 4 Dec 2026: many new schools at once (Manajer; server skxImportSchools) ----------
+// Firman, 3 Dec: "biar saya ga kontak Mas Muji lg kalo ada sekolah2 baru". Step 1: rows pasted from Excel, or a CSV
+// file. Step 2: the server's verdict per row (baru, mirip, sudah ada, dobel di file, tidak bisa), a similar school
+// ticked only when it is really another one, the sales for rows without one. Simpan sends the same text again and the
+// server checks once more before it writes, so nothing is added twice.
+var SKA_IMP_COL = { name: 'Nama sekolah', type: 'Jenjang', area: 'Wilayah', students: 'Jumlah siswa', pic: 'PIC', picPhone: 'No HP PIC', sales: 'Sales' };
+function importSheet(keep) {
+  if (!isMgr(SKA.data)) return;
+  var old = keep ? SKA.imp : null;
+  SKA.imp = { text: old ? old.text : '', res: null, force: {}, sales: old ? old.sales : '' };
+  openSheet('<h2>Impor sekolah dari Excel</h2>' +
+    '<p class="muted small" style="margin-top:-4px">Untuk banyak sekolah baru sekaligus, paling banyak 500. Sekolah yang sudah ada di daftar dilewati.</p>' +
+    '<div class="asgs"><b>1</b>Tempel baris dari Excel</div>' +
+    '<p class="muted small" style="margin:0 0 8px">Blok barisnya di Excel, salin, lalu tempel di bawah. Baris judul kolom boleh ikut. Tanpa judul, urutan kolomnya: Nama sekolah, Jenjang, Wilayah, Jumlah siswa, PIC, No HP PIC, Sales. Hanya nama sekolah yang wajib.</p>' +
+    '<textarea id="impText" rows="7" spellcheck="false" placeholder="Tempel di sini">' + esc(SKA.imp.text) + '</textarea>' +
+    '<label class="btn impf" for="impFile">Pilih file CSV</label><input id="impFile" type="file" accept=".csv,.txt,text/csv,text/plain" hidden onchange="impFile(this)">' +
+    '<p class="muted small" style="margin:6px 0 0">File CSV dari Excel: File, Save As, pilih CSV.</p>' +
+    '<div class="asgf impk"><div id="impErr" class="err hide"></div><div class="btnrow"><button class="btn" onclick="closeSheet()">Batal</button><button class="btn teal" onclick="impCheck()">Periksa</button></div></div>');
+}
+function impErr(m) { var el = $('impErr'); if (el) { el.textContent = m; el.classList.remove('hide'); } else toast(m); }
+// A CSV saved by Excel on Windows is often not UTF-8: read it again as Windows-1252 when the first read finds broken letters.
+function impFile(inp) {
+  var f = inp.files && inp.files[0];
+  inp.value = '';
+  if (!f) return;
+  if (f.size > 400000) { impErr('File terlalu besar. Paling banyak 500 sekolah sekali impor: bagi filenya jadi beberapa bagian.'); return; }
+  var read = function (enc) {
+    var r = new FileReader();
+    r.onload = function () {
+      var t = String(r.result || '');
+      if (/^PK/.test(t)) { impErr('Ini file Excel (.xlsx). Simpan dulu sebagai CSV, atau salin barisnya lalu tempel.'); return; }
+      if (enc === 'utf-8' && t.indexOf('�') >= 0) { read('windows-1252'); return; }
+      if ($('impText')) $('impText').value = t;
+      impCheck();
+    };
+    r.onerror = function () { impErr('File tidak terbaca. Salin barisnya dari Excel lalu tempel.'); };
+    r.readAsText(f, enc);
+  };
+  read('utf-8');
+}
+function impCheck() {
+  var a = SKA.imp, el = $('impText'), t = el ? el.value : '';
+  if (!a) return;
+  if (!String(t).trim()) { impErr('Tempel baris dari Excel dulu, atau pilih file CSV.'); return; }
+  a.text = t;
+  busy(true, 'Memeriksa...');
+  call('skxImportSchools', SKA.token, t, { save: false, sales: a.sales }).then(function (r) {
+    busy(false); a.res = r; a.force = {}; impShow();
+  }).catch(function (e) { busy(false); impErr(e.message); });
+}
+function impShow() {
+  var a = SKA.imp, r = a && a.res; if (!r) return;
+  var by = { 'new': [], similar: [], same: [], dup: [], error: [] }, d = SKA.data;
+  r.rows.forEach(function (o) { (by[o.status] || by.error).push(o); });
+  var holders = canAssign(d) ? d.holders.concat(['Kantor', '']) : null, adds = by['new'].concat(by.similar);
+  var meta = function (o) { return [o.type, o.area, o.students ? o.students + ' siswa' : '', o.pic, salesLabel(o.own ? o.sales : a.sales)].filter(String).join(' · '); };
+  var warn = function (o) { return o.warn && o.warn.length ? '<span class="impw">' + esc(o.warn.join(' ')) + '</span>' : ''; };
+  var h = '<h2>Hasil periksa</h2><p class="muted small" style="margin-top:-4px">' + r.rows.length + ' baris terbaca' +
+    (r.header ? ', kolom: ' + r.cols.map(function (c) { return SKA_IMP_COL[c]; }).join(', ') : '') + '. Belum ada yang disimpan.</p>';
+  h += '<div class="impc">' + [['new', 'baru'], ['similar', 'mirip'], ['same', 'sudah ada'], ['dup', 'dobel di file'], ['error', 'tidak bisa']].filter(function (x) { return by[x[0]].length; })
+    .map(function (x) { return '<span class="' + x[0] + '"><b>' + by[x[0]].length + '</b> ' + x[1] + '</span>'; }).join('') + '</div>';
+  if (holders && adds.some(function (o) { return !o.own; })) {
+    h += '<div class="asgs"><b>2</b>Sales untuk sekolah baru</div><p class="muted small" style="margin:0 0 6px">Untuk baris yang kolom Sales-nya kosong. Bisa diubah nanti dari layar sekolah.</p>' +
+      '<div class="chips sel asgo" id="impSales">' + holders.map(function (n, i) {
+        return '<button class="chip' + (n === a.sales ? ' on' : '') + '" aria-pressed="' + (n === a.sales) + '" onclick="impSales(' + i + ')">' + esc(n || 'Belum ada sales') + '</button>';
+      }).join('') + '</div>';
+  }
+  if (by.similar.length) h += '<div class="impg">Mirip sekolah yang sudah ada (' + by.similar.length + ')</div><p class="muted small" style="margin:0 0 8px">Centang hanya kalau memang sekolah yang berbeda. Yang tidak dicentang dilewati.</p>' +
+    '<div class="asgl" id="impSim">' + by.similar.map(function (o) {
+      return '<button class="asgr' + (a.force[o.n] ? ' on' : '') + '" aria-pressed="' + !!a.force[o.n] + '" onclick="impTick(this,' + o.n + ')"><span class="t"><b>' + esc(o.name) + '</b><span>Mirip: ' +
+        esc(o.similar.map(function (x) { return x.name + (x.sales ? ' (' + x.sales + ')' : ''); }).join(', ')) + '</span>' + warn(o) + '</span></button>';
+    }).join('') + '</div>';
+  if (by['new'].length) h += '<div class="impg">Sekolah baru (' + by['new'].length + ')</div><div class="impv">' + by['new'].map(function (o) {
+    return '<div class="impr"><b>' + esc(o.name) + '</b><span>' + esc(meta(o)) + '</span>' + warn(o) + '</div>';
+  }).join('') + '</div>';
+  [['same', 'Sudah ada di daftar'], ['dup', 'Dobel di file ini'], ['error', 'Tidak bisa dibaca']].forEach(function (x) {
+    if (by[x[0]].length) h += '<details class="impd"><summary>' + x[1] + ' (' + by[x[0]].length + '): dilewati</summary><div class="impv">' + by[x[0]].map(function (o) {
+      return '<div class="impr"><b>Baris ' + o.n + (o.name ? ': ' + esc(o.name) : '') + '</b><span>' + esc(o.note || '') + '</span></div>';
+    }).join('') + '</div></details>';
+  });
+  h += '<div class="asgf impk"><div id="impErr" class="err hide"></div><div class="btnrow"><button class="btn" onclick="importSheet(true)">Ubah data</button><button class="btn teal" id="impSave" onclick="impSave()">Simpan</button></div></div>';
+  var p = $('sheetPanel'), top = p && !$('sheet').classList.contains('hide') && $('impSave') ? p.scrollTop : 0;
+  openSheet(h);
+  if (top) p.scrollTop = top;
+  impCount();
+}
+function impCount() {
+  var a = SKA.imp, b = $('impSave'); if (!a || !a.res || !b) return;
+  var n = a.res.rows.filter(function (o) { return o.status === 'new' || (o.status === 'similar' && a.force[o.n]); }).length;
+  b.disabled = !n; b.textContent = n ? 'Simpan ' + n + ' sekolah' : 'Tidak ada sekolah baru';
+}
+function impTick(el, n) {
+  var a = SKA.imp; if (!a) return;
+  a.force[n] = !a.force[n];
+  el.classList.toggle('on', a.force[n]); el.setAttribute('aria-pressed', a.force[n] ? 'true' : 'false');
+  impCount();
+}
+function impSales(i) {
+  var a = SKA.imp, d = SKA.data; if (!a || !canAssign(d)) return;
+  a.sales = d.holders.concat(['Kantor', ''])[i];
+  buzz(); impShow();
+}
+function impSave() {
+  var a = SKA.imp; if (!a || !a.res) return;
+  var force = Object.keys(a.force).filter(function (k) { return a.force[k]; }).map(Number);
+  var want = a.res.rows.filter(function (o) { return o.status === 'new'; }).length + force.length;
+  busy(true, 'Menyimpan...');
+  call('skxImportSchools', SKA.token, a.text, { save: true, force: force, sales: a.sales }).then(function (r) {
+    var late = want - r.added;
+    busy(false); SKA.imp = null; SKA.dir = null; closeSheet();
+    toast(r.added + ' sekolah ditambahkan.' + (late > 0 ? ' ' + late + ' dilewati: sudah ada di daftar saat disimpan.' : ''));
+    buzz('ok');
+    loadHome(false);
+  }).catch(function (e) { busy(false); impErr(e.message); });
 }
 // Contact sheet of a school (default: the open school). ask = right after a visit was saved for a
 // school without a PIC number ('queued': a visit saved offline that has just been sent). thenTagih
