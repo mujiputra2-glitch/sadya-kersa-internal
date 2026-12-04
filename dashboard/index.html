@@ -4670,7 +4670,7 @@ function skInvPay(inv, school, said) {
   var sec = skInvSec('Pembayaran', info.lunas ? 'Lunas' : 'Belum lunas', info.lunas ? 'ok' : 'no');
   sec.appendChild(skInvRow('Tanggal bayar', info.lunas ? (info.paid ? skDate(info.paid) : 'Lunas') : '-'));
   if (skInvCanPay() && info.year >= 2026) {
-    var row = skEl('div', 'invpay'), msg = skEl('span', 'psmsg', ''), btn;
+    var row = skEl('div', 'invpay invpaid'), msg = skEl('span', 'psmsg', ''), btn; // invpaid: Tandai lunas finds its message here
     if (!info.lunas) {
       var dt = skEl('input'); dt.type = 'date'; dt.value = String((SKD.P && SKD.P.today) || '').slice(0, 10); dt.max = dt.value; dt.setAttribute('aria-label', 'Tanggal bayar');
       btn = skEl('button', 'lbtn', 'Tandai lunas'); btn.type = 'button';
@@ -4685,14 +4685,45 @@ function skInvPay(inv, school, said) {
   box.appendChild(sec);
   skInvNota(inv, school, box);
 }
+// 4 Dec 2026 (Muji: "reflect immediately"; the admin saw nothing change, even after a refresh): the invoice turns
+// Lunas on this page the moment it is clicked, in the window and in every table; the server's answer only confirms
+// it. A save the server refuses turns it back, in red, with the reason. The server sets the rows in tab Data itself
+// (Persiapan.js skPaidPatch_), so a refresh shows the same.
+function skInvPaidLocal(inv, school, date) {
+  var P = SKD.P, ix = P && P.dict ? P.dict.inv.indexOf(inv) : -1, sx = school ? P.dict.school.indexOf(school) : -1, before = [];
+  if (ix < 0) return before;
+  var dn = function (iso) { var q = String(iso).split('-'); return Math.round(Date.UTC(+q[0], +q[1] - 1, +q[2]) / 864e5); };
+  var pd = date ? +date.replace(/-/g, '') : 0, today = String(P.today || '').slice(0, 10);
+  P.rows.forEach(function (x) {
+    if (x[11] !== ix || (sx >= 0 && x[7] !== sx)) return;
+    before.push([x, x[2], x[3], x[4]]);
+    var od = String(x[1]), oIso = od.length === 8 ? od.slice(0, 4) + '-' + od.slice(4, 6) + '-' + od.slice(6) : '';
+    var age = oIso ? dn(date || today) - dn(oIso) : -1;
+    x[2] = date ? 1 : 0; x[3] = pd; x[4] = age >= 0 ? age : -1;
+  });
+  return before;
+}
 function skInvPaySave(inv, date, btn, msg) {
   if (date === undefined || (date === '' && btn.textContent === 'Tandai lunas')) { msg.textContent = 'Isi tanggal bayar.'; return; }
-  btn.disabled = true; msg.className = 'psmsg'; msg.textContent = 'Menyimpan...';
+  var school = SKINV.school, before = skInvPaidLocal(inv, school, date);
+  // the message under the payment row of the open window (the row is drawn again on every change)
+  var say = function (t, bad) { var m = SKINV.cur === inv ? document.querySelector('#invPay .invpaid .psmsg') : null; if (m) { m.className = 'psmsg' + (bad ? ' err' : ''); m.textContent = t; } return !!m; };
+  var redraw = function () {
+    try { SKIN.cache = {}; skRender(); } catch (e) { /* the tables catch up with the next load */ }
+    if (SKINV.cur === inv) skInvPay(inv, school);
+  };
+  redraw();
+  say('Menyimpan ke file order 2026...');
   google.script.run.withSuccessHandler(function () {
-    msg.textContent = 'Tersimpan. Memuat ulang data...';
-    google.script.run.withSuccessHandler(function (p) { skOnData(p); if (SKINV.cur === inv) skInvPay(inv, SKINV.school); })
-      .withFailureHandler(function (e) { msg.textContent = 'Tersimpan, tapi data belum dimuat ulang: ' + skoMsg(e); }).getDashboardData({ cached: true });
-  }).withFailureHandler(function (e) { btn.disabled = false; msg.className = 'psmsg err'; msg.textContent = skoMsg(e); }).setInvoicePaid(inv, date);
+    var done = date ? 'Tersimpan. Status lunas sudah masuk ke file order 2026.' : 'Tersimpan. Status lunas dibatalkan di file order 2026.';
+    say(done);
+    // the server's own rows a moment later, in the background; the window keeps saying it is saved
+    google.script.run.withSuccessHandler(function (p) { if (p && p.rows) { skOnData(p); if (SKINV.cur === inv) { skInvPay(inv, school); say(done); } } }).getDashboardData({ cached: true });
+  }).withFailureHandler(function (e) {
+    before.forEach(function (b) { b[0][2] = b[1]; b[0][3] = b[2]; b[0][4] = b[3]; });
+    redraw();
+    if (!say('Belum tersimpan: ' + skoMsg(e) + ' Coba klik lagi.', true)) alert('Tandai lunas ' + inv + ' belum tersimpan: ' + skoMsg(e));
+  }).setInvoicePaid(inv, date);
 }
 
 // ---------- No. PO SIPLah (19 Nov, Muji: "add no PO from SIPLAH in the invoice ... reflected to other invoice with same
