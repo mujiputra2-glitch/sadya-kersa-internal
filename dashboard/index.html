@@ -4722,7 +4722,7 @@ function skInvPaySave(inv, date, btn, msg) {
   }).withFailureHandler(function (e) {
     before.forEach(function (b) { b[0][2] = b[1]; b[0][3] = b[2]; b[0][4] = b[3]; });
     redraw();
-    if (!say('Belum tersimpan: ' + skoMsg(e) + ' Coba klik lagi.', true)) alert('Tandai lunas ' + inv + ' belum tersimpan: ' + skoMsg(e));
+    var why = skoMsg(e); if (!say('Belum tersimpan: ' + why + (/coba/i.test(why) ? '' : ' Coba klik lagi.'), true)) alert('Tandai lunas ' + inv + ' belum tersimpan: ' + skoMsg(e));
   }).setInvoicePaid(inv, date);
 }
 
