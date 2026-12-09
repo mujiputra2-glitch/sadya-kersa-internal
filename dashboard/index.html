@@ -257,7 +257,7 @@ a{color:inherit}
 .pscount{font-size:11.5px;padding:1px 7px;border-radius:999px;background:#dfe5ee;color:var(--ink2)}
 .seg button.on .pscount{background:var(--brand-soft);color:var(--brand-ink)}
 .pscard{border:1px solid var(--line2);border-radius:16px;background:#fff;margin-top:10px;overflow:hidden;animation:rise .45s cubic-bezier(.2,.8,.2,1) both;transition:box-shadow .2s,border-color .2s}
-#psBody.calm .pscard,#psBody.calm .psshop .g{animation:none}
+#psBody.calm .pscard,#psBody.calm .psshop .g,#psBody.calm .psaddr .ar{animation:none}
 .pscard:hover{box-shadow:0 12px 28px -16px rgba(15,23,42,.28)}
 .pscard.urgent{border-color:#f5b08e}
 .pscard.late{border-color:#eeaaa3}
@@ -304,6 +304,20 @@ a{color:inherit}
 .psline:empty{display:none}
 .psline.err{color:var(--down);font-weight:600}
 .psintro{margin:0 0 4px;font-size:12.5px;color:var(--ink2)}
+.pssum{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.psaddr{margin-top:6px}
+.psaddr .ar{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 14px;padding:12px 2px;border-top:1px solid var(--grid);animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+.psaddr .ar:first-child{border-top:0}
+.psaddr .ar .t{min-width:0;flex:1 1 300px}
+.psaddr .ar .t b{display:block;font-size:14px;color:var(--ink)}
+.psaddr .ar .t p{margin:3px 0 0;font-size:13px;line-height:1.4;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.psaddr .ar .t p.none{color:var(--muted);font-style:italic}
+.psaddr .ar .t small{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}
+.psaddr .ar .t small.wait{color:#8a5200;font-weight:600}
+.psaddr .ar .psform{flex-basis:100%;margin:2px 0 0}
+.pspager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--grid);font-size:12px;color:var(--ink2)}
+.pspager .b{display:flex;gap:8px}
+.psfhint{font-weight:400;font-size:11.5px;color:var(--muted);line-height:1.35}
 .psallok{padding:34px 16px;text-align:center;color:var(--up);font-weight:700;font-size:14px;background:var(--up-bg);border-radius:14px}
 .psshop .g{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-top:10px;background:#fff;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 .psshop .gh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
@@ -3802,7 +3816,7 @@ function skInLevelBox(x, si, d) {
 // (urgent at d.urgent days or less), one-tap status per item and auto-save in place of Simpan. Opens at once
 // from the last copy kept in this browser for this email and refreshes behind it; the dashboard also loads
 // it in the background right after it starts. The same rows as Proses order in eSKalasi (Persiapan.js).
-var SKPS = { data: null, tab: 'order', find: '', showDone: false, sort: 'urgent', open: {}, loading: false, err: '', at: 0, local: false, q: {}, toastT: 0, calm: false };
+var SKPS = { data: null, tab: 'order', find: '', showDone: false, sort: 'urgent', open: {}, loading: false, err: '', at: 0, local: false, q: {}, toastT: 0, calm: false, addrEdit: '', addrPage: 0 };
 var SKPS_ST = [['Belum', 's-b'], ['Dipesan', 's-d'], ['Sebagian', 's-p'], ['Siap', 's-s']];
 var SKPS_DELAY = 700; // ms after the last keystroke before a quantity, note or date is saved
 var SKPS_OK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -3833,7 +3847,7 @@ function skPsFetch(quiet) {
   google.script.run.withSuccessHandler(function (d) {
     SKPS.loading = false;
     if (!d || !d.list) { skPsTop(); return; }
-    if (SKPS.data && (skPsBusy() || skPsTyping())) { skPsMerge(d); return; } // never pull the page from under a change
+    if (SKPS.data && (skPsBusy() || skPsTyping() || SKPS.addrEdit)) { skPsMerge(d); return; } // never pull the page from under a change
     SKPS.calm = !!SKPS.data; // the copy was on screen: no second entrance animation
     SKPS.data = d; SKPS.at = Date.now(); SKPS.local = false; skPsKeep();
     if (SKD.tab === 'persiapan' || !quiet) skPsRender(); else skPsTop();
@@ -3953,8 +3967,12 @@ function skPsKpis(all) {
 }
 function skPsBar(all) {
   var c = skPsCounts(all), shop = skPsShopList();
-  skPsSeg('psTabs', [['order', 'Order ', c.all], ['belanja', 'Daftar belanja ', shop.length]], SKPS.tab, function (t) { SKPS.tab = t; SKPS.calm = false; skPsRender(); });
-  document.getElementById('psQBox').hidden = SKPS.tab !== 'order';
+  skPsSeg('psTabs', [['order', 'Order ', c.all], ['belanja', 'Daftar belanja ', shop.length], ['alamat', 'Alamat sekolah ', ((SKPS.data || {}).alamat || []).length]], SKPS.tab, function (t) {
+    if (t !== SKPS.tab) { SKPS.addrEdit = ''; SKPS.addrPage = 0; }
+    SKPS.tab = t; SKPS.calm = false; skPsRender();
+  });
+  document.getElementById('psQBox').hidden = SKPS.tab !== 'order' && SKPS.tab !== 'alamat';
+  document.getElementById('psQ').placeholder = SKPS.tab === 'alamat' ? 'Cari sekolah atau alamat' : 'Cari sekolah atau invoice';
   document.getElementById('psSortBox').hidden = SKPS.tab !== 'order';
 }
 function skPsSeg(id, items, cur, onPick) {
@@ -3982,6 +4000,7 @@ function skPsRender() {
   var all = skPsAll();
   skPsKpis(all); skPsBar(all);
   if (SKPS.tab === 'belanja') { skPsShop(body); return; }
+  if (SKPS.tab === 'alamat') { skPsAddr(body); return; }
   var q = String(SKPS.find || '').trim().toLowerCase();
   var list = all.filter(function (v) { return !q || ((v.x.school || '') + ' ' + v.x.inv).toLowerCase().indexOf(q) >= 0; });
   if (!list.length) { body.appendChild(skEl('div', 'oempty', q ? 'Tidak ada order yang cocok dengan "' + SKPS.find.trim() + '".' : 'Belum ada order sejak ' + skPsDay(d.from) + '.')); return; }
@@ -4263,8 +4282,8 @@ function skPsSave(box, call) {
     msg.className = 'psfmsg err'; msg.textContent = skoMsg(e);
   }));
 }
-// A new surat jalan: the day, the address (from SNAPP), how much of each line goes (what is ready and not sent yet
-// is filled in), and whether the goods already left (then the proof is needed).
+// A new surat jalan: the day, the address (9 Dec 2026: as Alamat sekolah suggests it, with where it came from), how much of each
+// line goes (what is ready and not sent yet is filled in), and whether the goods already left (then the proof is needed).
 function skPsKirimForm(v) {
   var x = v.x, retur = v.phase === 'retur', today = skPsToday(), fm = skEl('div', 'psform'), hd = skEl('div', 'psfh');
   fm.setAttribute('role', 'group'); fm.setAttribute('aria-label', (retur ? 'Kirim pengganti ' : 'Kirim barang ') + (x.school || x.inv));
@@ -4275,7 +4294,10 @@ function skPsKirimForm(v) {
   if (x.date) date.min = x.date;
   addr.rows = 2; addr.maxLength = 300;
   grid.appendChild(skPsField('Tanggal kirim', date));
-  grid.appendChild(skPsField('Alamat kirim', addr));
+  var af = skPsField('Alamat kirim', addr);
+  af.appendChild(skEl('small', 'psfhint', x.addrSrc ? skPsAddrSrc(x.addrSrc, x.addrAt) + '. Ubah kalau alamat kirimnya beda; yang diketik dipakai lagi lain kali.' :
+    'Belum ada alamat untuk sekolah ini. Yang diketik di sini dipakai lagi untuk surat jalan berikutnya.'));
+  grid.appendChild(af);
   fm.appendChild(grid);
   var ls = skEl('div', 'psflines');
   ls.appendChild(skEl('div', 'pscap', 'Barang yang dikirim'));
@@ -4527,6 +4549,7 @@ function skPsRefresh() {
   var all = skPsAll();
   skPsKpis(all); skPsBar(all); skPsTop();
   if (SKPS.tab === 'belanja') { var b = document.getElementById('psBody'); b.textContent = ''; b.classList.add('calm'); skPsShop(b); return; }
+  if (SKPS.tab === 'alamat') { if (!SKPS.addrEdit) skPsAddrRedraw(); return; } // never under an address being typed
   // 19 Nov (option A): an order whose next step changed group (all ready, sent, received) moves to that group at once,
   // the open one stays open; never while someone types in the list or an item save is on its way
   var cards = Array.prototype.slice.call(document.querySelectorAll('#psBody .pscard'));
@@ -4625,6 +4648,116 @@ function skPsShop(body) {
   body.appendChild(wrap);
 }
 
+// ---------- 9 Dec 2026: Alamat sekolah (Nugi, grup SADYA APPS: "data base alamat sekolah ... biar admin tidak nulis lagi") ----------
+// The address each school's next surat jalan starts with, in the dashboard, eSKalasi Admin and the WhatsApp assistant (SKP.addrBook,
+// Persiapan.js): saved in this list, the school's SNAPP profile, or its last surat jalan. Ubah saves it in tab Alamat Sekolah; the
+// school's SNAPP profile never changes. A few schools per page, so the list stays one screen.
+var SKPS_ADDR_PAGE = 8;
+function skPsAddrSrc(src, at, by) {
+  var day = at ? ', ' + skPsDay(String(at).slice(0, 10)) : '';
+  if (src === 'Profil SNAPP sekolah') return 'Dari profil SNAPP sekolah';
+  if (src === 'Surat jalan terakhir') return 'Dari surat jalan terakhir' + day;
+  if (src === 'Diubah admin') return 'Disimpan di Alamat sekolah' + (by ? ' oleh ' + by : '') + day;
+  if (src === 'Diketik di surat jalan') return 'Diketik di surat jalan sebelumnya' + day;
+  return '';
+}
+function skPsAddrRedraw() {
+  var b = document.getElementById('psBody'); if (!b || SKPS.tab !== 'alamat') return;
+  b.textContent = ''; b.classList.add('calm'); skPsAddr(b);
+}
+function skPsAddr(body) {
+  var all = (SKPS.data && SKPS.data.alamat) || [], q = skPsNorm(SKPS.find), N = SKPS_ADDR_PAGE;
+  body.appendChild(skEl('p', 'psintro', 'Alamat ini otomatis terisi saat membuat surat jalan di dashboard, eSKalasi Admin dan asisten WhatsApp. Alamat yang diketik di surat jalan ikut diingat. Profil SNAPP sekolah tidak ikut berubah.'));
+  if (!all.length) { body.appendChild(skEl('div', 'oempty', 'Belum ada sekolah. Daftar ini terisi dari order di Persiapan barang, profil SNAPP dan surat jalan.')); return; }
+  var have = all.filter(function (a) { return a.addr; }).length, miss = all.filter(function (a) { return a.open && !a.addr; }).length, sum = skEl('div', 'pssum');
+  sum.appendChild(skEl('span', 'pstag s-s', have + ' dari ' + all.length + ' sekolah punya alamat'));
+  if (miss) sum.appendChild(skEl('span', 'pstag s-p', miss + ' sekolah dengan order belum dikirim belum punya alamat'));
+  body.appendChild(sum);
+  var list = all.filter(function (a) { return !q || skPsNorm(a.school + ' ' + a.addr).indexOf(q) >= 0; });
+  if (!list.length) { body.appendChild(skEl('div', 'oempty', 'Tidak ada sekolah yang cocok dengan "' + String(SKPS.find).trim() + '".')); return; }
+  var pages = Math.ceil(list.length / N), pg = Math.min(Math.max(0, +SKPS.addrPage || 0), pages - 1), wrap = skEl('div', 'psaddr');
+  SKPS.addrPage = pg;
+  list.slice(pg * N, pg * N + N).forEach(function (a, n) { wrap.appendChild(skPsAddrRow(a, n)); });
+  body.appendChild(wrap);
+  if (pages < 2) return;
+  var pager = skEl('div', 'pspager'), bs = skEl('div', 'b'), prev = skEl('button', 'lbtn sm', 'Sebelumnya'), next = skEl('button', 'lbtn sm', 'Berikutnya');
+  pager.appendChild(skEl('span', '', (pg * N + 1) + ' sampai ' + Math.min(list.length, pg * N + N) + ' dari ' + list.length + ' sekolah'));
+  [prev, next].forEach(function (b, i) {
+    b.type = 'button'; b.disabled = i ? pg >= pages - 1 : pg <= 0;
+    b.addEventListener('click', function () { SKPS.addrPage = pg + (i ? 1 : -1); SKPS.addrEdit = ''; skPsAddrRedraw(); var f = document.querySelector('#psBody .pspager .lbtn:not([disabled])'); if (f) f.focus(); });
+    bs.appendChild(b);
+  });
+  pager.appendChild(bs); body.appendChild(pager);
+}
+function skPsAddrRow(a, n) {
+  var row = skEl('div', 'ar'), t = skEl('div', 't'), meta = skPsAddrSrc(a.src, a.at, a.by);
+  row.setAttribute('data-key', a.key); row.style.animationDelay = (Math.min(n, 10) * 0.03) + 's';
+  t.appendChild(skEl('b', '', a.school));
+  t.appendChild(skEl('p', a.addr ? '' : 'none', a.addr || 'Belum ada alamat'));
+  if (meta) t.appendChild(skEl('small', '', meta));
+  if (a.open) t.appendChild(skEl('small', a.addr ? '' : 'wait', a.open + ' order belum dikirim' + (a.addr ? '' : ': isi alamatnya supaya surat jalan langsung terisi')));
+  row.appendChild(t);
+  if (SKPS.addrEdit === a.key) { row.appendChild(skPsAddrForm(a)); return row; }
+  var b = skEl('button', 'lbtn sm', a.addr ? 'Ubah' : 'Isi alamat'); b.type = 'button';
+  b.setAttribute('aria-label', (a.addr ? 'Ubah alamat ' : 'Isi alamat ') + a.school);
+  b.addEventListener('click', function () {
+    SKPS.addrEdit = a.key; skPsAddrRedraw();
+    var ta = document.querySelector('#psBody .psaddr .psform textarea'); if (ta) ta.focus();
+  });
+  row.appendChild(b);
+  return row;
+}
+function skPsAddrForm(a) {
+  var fm = skEl('div', 'psform sm'), ta = skPsInput('textarea', 'addr', a.addr, 'Alamat lengkap sekolah: jalan, desa/kelurahan, kecamatan, kota/kabupaten');
+  fm.setAttribute('role', 'group'); fm.setAttribute('aria-label', 'Alamat kirim ' + a.school);
+  ta.rows = 2; ta.maxLength = 300;
+  fm.appendChild(skPsField('Alamat kirim ' + a.school, ta));
+  fm.appendChild(skEl('p', 'psfnote', a.snapp ? 'Hanya untuk surat jalan. Profil SNAPP sekolah tidak berubah; kalau sekolah mengganti alamat di SNAPP, alamat dari sekolah yang dipakai lagi.' :
+    'Dipakai untuk surat jalan berikutnya di dashboard, eSKalasi Admin dan asisten WhatsApp.'));
+  var act = skEl('div', 'psfact'), go = skEl('button', 'lbtn pri', 'Simpan alamat'), back = skEl('button', 'lbtn', 'Batal'), msg = skEl('p', 'psfmsg');
+  var saved = a.src === 'Diubah admin' || a.src === 'Diketik di surat jalan', del = saved ? skEl('button', 'lbtn', 'Hapus yang disimpan') : null;
+  [go, del, back].forEach(function (b) { if (b) { b.type = 'button'; act.appendChild(b); } });
+  msg.setAttribute('role', 'status'); act.appendChild(msg);
+  fm.appendChild(act);
+  var close = function () { SKPS.addrEdit = ''; skPsAddrRedraw(); var r = skPsAddrBtn(a.key); if (r) r.focus(); };
+  go.addEventListener('click', function () {
+    if (!String(ta.value).trim()) { msg.className = 'psfmsg err'; msg.textContent = saved ? 'Isi alamatnya, atau tekan Hapus yang disimpan.' : 'Isi alamat kirim.'; ta.focus(); return; }
+    skPsAddrSave(fm, a, ta.value);
+  });
+  if (del) del.addEventListener('click', function () { skPsAddrSave(fm, a, ''); });
+  back.addEventListener('click', close);
+  fm.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+  return fm;
+}
+function skPsAddrBtn(key) {
+  var hit = null;
+  Array.prototype.forEach.call(document.querySelectorAll('#psBody .psaddr .ar'), function (r) { if (r.getAttribute('data-key') === key) hit = r.querySelector('.lbtn'); });
+  return hit;
+}
+function skPsAddrSave(fm, a, val) {
+  var msg = fm.querySelector('.psfmsg'), els = fm.querySelectorAll('button, textarea');
+  Array.prototype.forEach.call(els, function (e) { e.disabled = true; });
+  msg.className = 'psfmsg'; msg.textContent = 'Menyimpan...';
+  SKPS.q['*'] = { inv: '', i: -1, busy: true, t: 0 };
+  google.script.run.withSuccessHandler(function (d) {
+    delete SKPS.q['*'];
+    SKPS.addrEdit = '';
+    if (d && d.list) { SKPS.data = d; SKPS.at = Date.now(); SKPS.local = false; SKPS.err = ''; skPsKeep(); }
+    // the list sorts again (a school with an address leaves the top): stay on the page that shows this school
+    var q = skPsNorm(SKPS.find), seen = ((SKPS.data || {}).alamat || []).filter(function (x) { return !q || skPsNorm(x.school + ' ' + x.addr).indexOf(q) >= 0; }).map(function (x) { return x.key; });
+    if (seen.indexOf(a.key) >= 0) SKPS.addrPage = Math.floor(seen.indexOf(a.key) / SKPS_ADDR_PAGE);
+    skPsRefresh();
+    var b = skPsAddrBtn(a.key), dn = (d && d.done) || {};
+    if (b) b.focus();
+    skPsToast(val ? 'Alamat ' + a.school + ' tersimpan. Surat jalan berikutnya langsung terisi.' :
+      'Alamat yang disimpan dihapus.' + (dn.addr ? ' Surat jalan berikutnya memakai alamat ' + (dn.src === 'Profil SNAPP sekolah' ? 'dari profil SNAPP sekolah.' : 'dari surat jalan terakhir.') : ''));
+  }).withFailureHandler(function (e) {
+    delete SKPS.q['*'];
+    Array.prototype.forEach.call(els, function (el) { el.disabled = false; });
+    msg.className = 'psfmsg err'; msg.textContent = skoMsg(e);
+  }).setAlamatSekolah(a.key, val);
+}
+
 function skPsToast(msg, err, retry) {
   var t = document.getElementById('psToast');
   t.textContent = ''; t.className = 'pstoast' + (err ? ' err' : '');
@@ -4640,7 +4773,7 @@ function skPsToast(msg, err, retry) {
   SKPS.toastT = setTimeout(function () { t.hidden = true; }, err ? 7000 : 2200);
 }
 document.getElementById('psReload').addEventListener('click', function () { SKPS.calm = true; skPsFetch(false); });
-document.getElementById('psQ').addEventListener('input', function (e) { SKPS.find = e.target.value; SKPS.calm = true; skPsRender(); });
+document.getElementById('psQ').addEventListener('input', function (e) { SKPS.find = e.target.value; SKPS.calm = true; SKPS.addrPage = 0; skPsRender(); });
 document.getElementById('psSort').addEventListener('change', function (e) { SKPS.sort = e.target.value; SKPS.calm = false; skPsRender(); });
 // A change still waiting to be saved: the browser asks before the page closes.
 window.addEventListener('beforeunload', function (e) { if (skPsBusy()) { e.preventDefault(); e.returnValue = ''; } });
