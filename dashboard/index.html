@@ -561,6 +561,36 @@ html:has(.loader:not(.off)){overflow:hidden}
 .oit .v{font-weight:800;white-space:nowrap}
 .oit .a{display:flex;gap:6px;align-items:center}
 .oempty{padding:22px 0;text-align:center;color:var(--muted);font-size:13px}
+.omode{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.roy-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media (max-width:980px){.roy-grid{grid-template-columns:1fr}}
+.roy-fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.roy-fgrid{grid-template-columns:1fr}}
+.roy-fgrid .full{grid-column:1 / -1}
+.roy-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.roy-pill{border:1px solid var(--line2);background:#fff;color:var(--ink2);font:inherit;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px;cursor:pointer;transition:all .15s}
+.roy-pill:hover{border-color:var(--brand);color:var(--brand)}
+.roy-pill.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.roy-badge{display:inline-block;margin-top:5px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;background:#eef5ff;color:#1c4f91}
+.roy-badge.warn{background:#fff4e5;color:#9a5b00}
+.roy-prev{background:#f8fafc;border:1px solid var(--line);border-radius:16px;padding:16px}
+.roy-prev h4{margin:0 0 10px;font-size:13px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.6px}
+.roy-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;font-size:13px;color:var(--ink2)}
+.roy-line b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.roy-line.sub{color:var(--muted);font-size:12.5px}
+.roy-div{border-top:1px dashed var(--line2);margin:8px 0}
+.roy-net{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:14px;font-weight:800;color:var(--ink)}
+.roy-hpp{margin-top:10px;padding:13px 14px;border-radius:12px;background:linear-gradient(135deg,#2728c0,#4338ca);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.roy-hpp span{font-size:12px;font-weight:700;opacity:.9}
+.roy-hpp b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.roy-adv{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafbff}
+.roy-adv summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2);user-select:none}
+.roy-adv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:10px}
+.roy-chk{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.roy-chk input{width:15px;height:15px;accent-color:var(--brand)}
+.roy-tbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.roy-tbar input{flex:1 1 220px;max-width:320px;border:1px solid var(--line2);border-radius:10px;padding:7px 11px;font:inherit;font-size:13px}
+.roy-acts{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}
 .pdgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));align-items:start;margin-top:16px}
 .pdsub{font-size:12.5px;color:var(--ink2);margin:2px 0 0;line-height:1.5;overflow-wrap:anywhere}
 .pdcard h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.2px;overflow-wrap:anywhere}
@@ -979,29 +1009,134 @@ html:has(.loader:not(.off)){overflow:hidden}
   </section>
 
   <section class="view" id="v-order">
-    <div class="card" style="--i:0">
-      <div class="chead"><div><h3>Input order</h3><p>Order masuk ke tab Approval dulu. Setelah disetujui, order tercatat di DB_Order dan Detail_Order file 2026 lalu tampil di dashboard.</p></div></div>
-      <div class="ofields">
-        <div class="ofield wide"><span>Nama sekolah</span><div class="orow"><input id="oSchool" list="oSchools" placeholder="Ketik lalu pilih nama sekolah" autocomplete="off"><button class="oadd" id="oAddSchool" type="button" title="Tambah sekolah baru">+</button></div></div>
-        <label class="ofield"><span>Tanggal order</span><input id="oDate" type="date"></label>
-        <label class="ofield"><span>CV</span><select id="oCv"></select></label>
-        <label class="ofield"><span>Jenis</span><select id="oJenis"></select></label>
-        <div class="ofield"><span>Kanal</span><div class="seg" id="oKanal"><button class="on" type="button" data-k="SIPLah">SIPLah</button><button type="button" data-k="Offline">Offline</button></div></div>
-        <label class="ofield" id="oSiplahBox"><span>No. invoice SIPLah</span><input id="oSiplah" placeholder="Boleh menyusul" autocomplete="off"></label>
+    <div class="omode">
+      <div class="seg" id="oModeBar">
+        <button class="on" type="button" data-m="barang">Order Barang</button>
+        <button type="button" data-m="royalti">Input Royalti (Pinjam Bendera)</button>
       </div>
-      <datalist id="oSchools"></datalist><datalist id="oItems"></datalist><datalist id="oUnits"></datalist><datalist id="oVendors"></datalist>
-      <div class="twrap otab"><table id="oLines"></table></div>
-      <div class="oacts">
-        <button class="lbtn" id="oAddRow" type="button">+ Tambah baris</button>
-        <button class="lbtn" id="oClear" type="button">Kosongkan</button>
-        <span class="info grow">Bisa salin baris dari Excel (Barang, Qt, Satuan, HPP, Harga Jual, Cash Back %, Vendor) lalu tempel di kolom Barang. Kategori terisi otomatis dari nama barang.</span>
-        <button class="lbtn2 primary" id="oSubmit" type="button">Kirim ke approval</button>
-      </div>
-      <div class="omsg" id="oMsg"></div>
     </div>
-    <div class="card" style="--i:1;margin-top:16px">
-      <div class="chead"><div><h3>Order saya</h3><p>15 order terakhir yang diinput dari akun ini</p></div></div>
-      <div class="olist" id="oMine"><div class="oempty">Memuat...</div></div>
+    <div id="oBarangWrap">
+      <div class="card" style="--i:0">
+        <div class="chead"><div><h3>Input order</h3><p>Order masuk ke tab Approval dulu. Setelah disetujui, order tercatat di DB_Order dan Detail_Order file 2026 lalu tampil di dashboard.</p></div></div>
+        <div class="ofields">
+          <div class="ofield wide"><span>Nama sekolah</span><div class="orow"><input id="oSchool" list="oSchools" placeholder="Ketik lalu pilih nama sekolah" autocomplete="off"><button class="oadd" id="oAddSchool" type="button" title="Tambah sekolah baru">+</button></div></div>
+          <label class="ofield"><span>Tanggal order</span><input id="oDate" type="date"></label>
+          <label class="ofield"><span>CV</span><select id="oCv"></select></label>
+          <label class="ofield"><span>Jenis</span><select id="oJenis"></select></label>
+          <div class="ofield"><span>Kanal</span><div class="seg" id="oKanal"><button class="on" type="button" data-k="SIPLah">SIPLah</button><button type="button" data-k="Offline">Offline</button></div></div>
+          <label class="ofield" id="oSiplahBox"><span>No. invoice SIPLah</span><input id="oSiplah" placeholder="Boleh menyusul" autocomplete="off"></label>
+        </div>
+        <datalist id="oSchools"></datalist><datalist id="oItems"></datalist><datalist id="oUnits"></datalist><datalist id="oVendors"></datalist>
+        <div class="twrap otab"><table id="oLines"></table></div>
+        <div class="oacts">
+          <button class="lbtn" id="oAddRow" type="button">+ Tambah baris</button>
+          <button class="lbtn" id="oClear" type="button">Kosongkan</button>
+          <span class="info grow">Bisa salin baris dari Excel (Barang, Qt, Satuan, HPP, Harga Jual, Cash Back %, Vendor) lalu tempel di kolom Barang. Kategori terisi otomatis dari nama barang.</span>
+          <button class="lbtn2 primary" id="oSubmit" type="button">Kirim ke approval</button>
+        </div>
+        <div class="omsg" id="oMsg"></div>
+      </div>
+      <div class="card" style="--i:1;margin-top:16px">
+        <div class="chead"><div><h3>Order saya</h3><p>15 order terakhir yang diinput dari akun ini</p></div></div>
+        <div class="olist" id="oMine"><div class="oempty">Memuat...</div></div>
+      </div>
+    </div>
+
+    <div id="oRoyaltiWrap" hidden>
+      <div class="card" style="--i:0">
+        <div class="chead"><div><h3 id="rFormTitle">Input Royalti (Pinjam Bendera)</h3><p>PPN, PPh 22, PPh 23, Admin SIPLah, Materai (otomatis ≥ Rp 5 jt), Net, Margin, dan Transfer Mitra dihitung otomatis.</p></div></div>
+        <div class="roy-grid">
+          <div>
+            <div class="roy-fgrid">
+              <div class="ofield">
+                <span>No. PO / Invoice</span>
+                <input id="rInv" placeholder="Contoh: PO698D414C98FD6" autocomplete="off">
+                <div id="rPoHint"></div>
+              </div>
+              <label class="ofield"><span>Tanggal transaksi</span><input id="rDate" type="date"></label>
+              <div class="ofield"><span>Marketplace</span><div class="seg" id="rMkt"><button class="on" type="button" data-v="TL">TL (SIPLah)</button><button type="button" data-v="OFF">OFF (Offline)</button></div></div>
+              <label class="ofield"><span>CV</span><select id="rCv"><option value="SK">SK</option><option value="SL">SL</option><option value="TS">TS</option><option value="ASK">ASK</option></select></label>
+              <div class="ofield full"><span>Jenis transaksi</span><div class="seg" id="rJenis"><button class="on" type="button" data-v="Barang">Barang</button><button type="button" data-v="Mamin">Mamin (PPh 23)</button><button type="button" data-v="Jasa/Kuli">Jasa / Kuli (PPh 23)</button></div></div>
+              <div class="ofield full">
+                <span>Nama sekolah</span>
+                <div class="orow"><input id="rSchool" list="rSchools" placeholder="Ketik atau pilih nama sekolah" autocomplete="off"><button class="oadd" id="rAddSchool" type="button" title="Tambah sekolah baru">+</button></div>
+                <datalist id="rSchools"></datalist>
+              </div>
+              <label class="ofield"><span>Keterangan / jenis barang</span><input id="rItem" placeholder="Contoh: obat obatan, ATK, kebersihan" autocomplete="off"></label>
+              <label class="ofield"><span>Qty</span><input id="rQty" type="number" min="1" step="1" value="1"></label>
+              <label class="ofield"><span>Nilai Invoice (Rp)</span><input id="rInvoice" inputmode="numeric" placeholder="Contoh: 6.746.190" autocomplete="off"></label>
+              <div class="ofield">
+                <span>Fee Royalti (%)</span>
+                <input id="rMarginPct" type="number" min="0" max="50" step="0.1" value="2">
+                <div class="roy-pills" id="rMarginPills">
+                  <button type="button" class="roy-pill" data-p="1.5">1,5%</button>
+                  <button type="button" class="roy-pill on" data-p="2">2%</button>
+                  <button type="button" class="roy-pill" data-p="2.5">2,5%</button>
+                  <button type="button" class="roy-pill" data-p="3">3%</button>
+                  <button type="button" class="roy-pill" data-p="3.5">3,5%</button>
+                  <button type="button" class="roy-pill" data-p="4">4%</button>
+                  <button type="button" class="roy-pill" data-p="5">5%</button>
+                </div>
+              </div>
+              <div class="ofield"><span>Status bayar</span><div class="seg" id="rStatus"><button class="on" type="button" data-v="Belum">Belum Lunas</button><button type="button" data-v="Lunas">Lunas</button></div></div>
+              <label class="ofield" id="rPaidBox" hidden><span>Tgl pelunasan</span><input id="rPaid" type="date"></label>
+            </div>
+            <details class="roy-adv" id="rAdv">
+              <summary>Ubah pajak, Admin SIPLah, Materai, atau Fee tambahan (opsional)</summary>
+              <div class="roy-adv-grid">
+                <label class="roy-chk"><input type="checkbox" id="rUsePpn" checked> PPN 11%</label>
+                <label class="roy-chk"><input type="checkbox" id="rUsePph22" checked> PPh 22 (0,5%)</label>
+                <label class="roy-chk"><input type="checkbox" id="rUsePph23M"> PPh 23 Mamin (2%)</label>
+                <label class="roy-chk"><input type="checkbox" id="rUsePph23K"> PPh 23 Kuli (2%)</label>
+              </div>
+              <div class="roy-adv-grid">
+                <label class="ofield"><span>Admin SIPLah (Rp)</span><input id="rAdmin" inputmode="numeric" value="10000"></label>
+                <label class="ofield"><span>Materai (Rp)</span><input id="rMaterai" inputmode="numeric" placeholder="Auto"></label>
+                <label class="ofield"><span>Fee Vendor (%)</span><input id="rFvPct" type="number" min="0" max="50" step="0.1" value="0"></label>
+                <label class="ofield"><span>Fee School (%)</span><input id="rFsPct" type="number" min="0" max="50" step="0.1" value="0"></label>
+                <label class="ofield"><span>Fee Mkt (%)</span><input id="rFmPct" type="number" min="0" max="50" step="0.1" value="0"></label>
+              </div>
+            </details>
+          </div>
+          <div class="roy-prev" id="rPreview">
+            <h4>Hitung Otomatis</h4>
+            <div class="roy-line"><span>Harga Invoice (Bruto)</span><b id="rpInv">Rp 0</b></div>
+            <div class="roy-line sub"><span id="rpPpnLbl">(-) PPN 11%</span><b id="rpPpn">Rp 0</b></div>
+            <div class="roy-line sub"><span id="rpPph22Lbl">(-) PPh 22 (0,5%)</span><b id="rpPph22">Rp 0</b></div>
+            <div class="roy-line sub" id="rpPph23Row" hidden><span>(-) PPh 23 (2%)</span><b id="rpPph23">Rp 0</b></div>
+            <div class="roy-line sub"><span>(-) Admin SIPLah</span><b id="rpAdmin">Rp 0</b></div>
+            <div class="roy-div"></div>
+            <div class="roy-net"><span>Net Masuk Rekening</span><b id="rpNet">Rp 0</b></div>
+            <div class="roy-line"><span id="rpMgnLbl">(-) Margin Royalti (2%)</span><b id="rpMgn">Rp 0</b></div>
+            <div class="roy-line sub"><span id="rpMatLbl">(-) Materai</span><b id="rpMat">Rp 0</b></div>
+            <div class="roy-line sub" id="rpFvRow" hidden><span>(-) Fee Vendor</span><b id="rpFv">Rp 0</b></div>
+            <div class="roy-hpp"><span>Transfer ke Mitra (HPP)</span><b id="rpHpp">Rp 0</b></div>
+          </div>
+        </div>
+        <div class="oacts">
+          <button class="lbtn2 primary" id="rSubmit" type="button">Simpan Royalti</button>
+          <button class="lbtn" id="rCancelEdit" type="button" hidden>Batal Edit</button>
+          <button class="lbtn" id="rClear" type="button">Kosongkan</button>
+          <span class="info grow">Data langsung masuk ke Data Royalti &amp; Dashboard Keuangan tanpa perlu approval terpisah.</span>
+        </div>
+        <div class="omsg" id="rMsg"></div>
+      </div>
+
+      <div class="card" style="--i:1;margin-top:16px">
+        <div class="chead">
+          <div><h3>Daftar Royalti 2026</h3><p id="rListSub">80 transaksi terbaru (gabungan input dashboard &amp; Excel)</p></div>
+          <div class="right"><button class="lbtn" id="rReload" type="button">Muat ulang</button></div>
+        </div>
+        <div class="roy-tbar">
+          <input id="rSearch" type="search" placeholder="Cari No. PO atau nama sekolah..." autocomplete="off">
+          <div class="seg" id="rFilter">
+            <button class="on" type="button" data-f="all">Semua</button>
+            <button type="button" data-f="belum">Belum Lunas</button>
+            <button type="button" data-f="dash">Input Dashboard</button>
+          </div>
+        </div>
+        <div class="twrap"><table id="rTable"></table></div>
+      </div>
     </div>
   </section>
 
@@ -3287,9 +3422,17 @@ function skoSaveSchool() {
     btn.textContent = 'Simpan sekolah';
     if (!res.existed) SKF.data.schools.push({ name: res.name, id: res.id, type: res.type, status: res.status });
     skoList('oSchools', SKF.data.schools.map(function (x) { return x.name; }));
-    document.getElementById('oSchool').value = res.name;
-    skoSchoolModal(false);
-    skoSetMsg('oMsg', 'ok', res.existed ? 'Sekolah ini sudah ada di DB_Sekolah sebagai "' + res.name + '". Nama itu yang dipakai.' : 'Sekolah "' + res.name + '" ditambahkan ke DB_Sekolah (ID ' + res.id + ').');
+    if (SKRY.mode === 'royalti') {
+      if (SKRY.data && SKRY.data.schools.indexOf(res.name) < 0) SKRY.data.schools.push(res.name);
+      skoList('rSchools', (SKRY.data && SKRY.data.schools) || SKF.data.schools.map(function (x) { return x.name; }));
+      document.getElementById('rSchool').value = res.name;
+      skoSchoolModal(false);
+      skoSetMsg('rMsg', 'ok', res.existed ? 'Sekolah ini sudah ada di DB_Sekolah sebagai "' + res.name + '". Nama itu yang dipakai.' : 'Sekolah "' + res.name + '" ditambahkan ke DB_Sekolah (ID ' + res.id + ').');
+    } else {
+      document.getElementById('oSchool').value = res.name;
+      skoSchoolModal(false);
+      skoSetMsg('oMsg', 'ok', res.existed ? 'Sekolah ini sudah ada di DB_Sekolah sebagai "' + res.name + '". Nama itu yang dipakai.' : 'Sekolah "' + res.name + '" ditambahkan ke DB_Sekolah (ID ' + res.id + ').');
+    }
   }).withFailureHandler(function (e) {
     btn.disabled = false;
     btn.textContent = 'Simpan sekolah';
@@ -3659,6 +3802,372 @@ function skApVendors() {
   });
   document.getElementById('apReload').addEventListener('click', function () { SKA.done = null; skApOpen(); });
 })();
+
+// ---------- Input Royalti (Pinjam Bendera, 11 Dec 2026) ----------
+var SKRY = { mode: 'barang', data: null, mkt: 'TL', jenis: 'Barang', status: 'Belum', filter: 'all', editId: '', token: skoToken(), busy: false, manualTax: false, manualMat: false };
+function skRoySetMode(m) {
+  SKRY.mode = m === 'royalti' ? 'royalti' : 'barang';
+  Array.prototype.forEach.call(document.querySelectorAll('#oModeBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-m') === SKRY.mode); });
+  document.getElementById('oBarangWrap').hidden = SKRY.mode !== 'barang';
+  document.getElementById('oRoyaltiWrap').hidden = SKRY.mode !== 'royalti';
+  if (SKRY.mode === 'royalti') skRoyOpen();
+}
+function skRoyOpen(force) {
+  if (SKRY.data && !force) { skRoyRenderList(); return; }
+  if (!force) skoSetMsg('rMsg', 'info', 'Memuat daftar sekolah dan data Royalti 2026...');
+  google.script.run.withSuccessHandler(function (d) {
+    SKRY.data = d;
+    skoList('rSchools', d.schools || []);
+    if (!document.getElementById('rDate').value) document.getElementById('rDate').value = d.today || '';
+    if (!document.getElementById('rPaid').value) document.getElementById('rPaid').value = d.today || '';
+    if (!force && /Memuat/.test(document.getElementById('rMsg').textContent)) skoSetMsg('rMsg', '', '');
+    skRoyCheckPo();
+    skRoyRenderList();
+  }).withFailureHandler(function (e) {
+    skoSetMsg('rMsg', 'err', 'Data Royalti gagal dimuat: ' + skoMsg(e));
+  }).getRoyaltiInputData();
+}
+function skRoyPoDate(po) {
+  var m = /PO([0-9A-F]{8})[0-9A-F]{5}/i.exec(String(po || ''));
+  if (!m) return '';
+  var t = parseInt(m[1], 16);
+  return t > 1.5e9 && t < 2.2e9 ? new Date(t * 1000 + 7 * 3600e3).toISOString().slice(0, 10) : '';
+}
+function skRoyDefaults(mkt, jenis) {
+  if (mkt === 'OFF') return { usePpn: false, usePph22: false, usePph23M: false, usePph23K: false, admin: 0 };
+  if (/mamin/i.test(jenis)) return { usePpn: false, usePph22: true, usePph23M: true, usePph23K: false, admin: 10000 };
+  if (/jasa|kuli/i.test(jenis)) return { usePpn: false, usePph22: false, usePph23M: false, usePph23K: true, admin: 10000 };
+  return { usePpn: true, usePph22: true, usePph23M: false, usePph23K: false, admin: 10000 };
+}
+function skRoyApplyDefaults() {
+  if (SKRY.manualTax) return;
+  var def = skRoyDefaults(SKRY.mkt, SKRY.jenis);
+  document.getElementById('rUsePpn').checked = def.usePpn;
+  document.getElementById('rUsePph22').checked = def.usePph22;
+  document.getElementById('rUsePph23M').checked = def.usePph23M;
+  document.getElementById('rUsePph23K').checked = def.usePph23K;
+  document.getElementById('rAdmin').value = def.admin;
+}
+function skRoyCalcLocal() {
+  var inv = skoNum(document.getElementById('rInvoice').value);
+  var invoice = isFinite(inv) && inv > 0 ? Math.round(inv) : 0;
+  var usePpn = document.getElementById('rUsePpn').checked;
+  var usePph22 = document.getElementById('rUsePph22').checked;
+  var usePph23M = document.getElementById('rUsePph23M').checked;
+  var usePph23K = document.getElementById('rUsePph23K').checked;
+  var dpp = usePpn ? (invoice / 1.11) : invoice;
+  var ppn = usePpn ? (invoice - dpp) : 0;
+  var pph22 = usePph22 ? (dpp * 0.005) : 0;
+  var pph23 = (usePph23M ? dpp * 0.02 : 0) + (usePph23K ? dpp * 0.02 : 0);
+  var admRaw = skoNum(document.getElementById('rAdmin').value);
+  var admin = isFinite(admRaw) && admRaw >= 0 ? Math.round(admRaw) : 0;
+  var matRaw = document.getElementById('rMaterai').value.trim();
+  var materai = (SKRY.manualMat && matRaw !== '' && isFinite(skoNum(matRaw))) ? Math.max(0, Math.round(skoNum(matRaw))) : (invoice >= 5000000 ? 10000 : 0);
+  var net = invoice - ppn - pph22 - pph23 - admin;
+  var mPct = Math.max(0, skoNum(document.getElementById('rMarginPct').value) || 0);
+  var fvPct = Math.max(0, skoNum(document.getElementById('rFvPct').value) || 0);
+  var margin = net * (mPct / 100), fv = net * (fvPct / 100);
+  var hpp = Math.max(0, net - margin - materai - fv);
+  return { invoice: invoice, ppn: Math.round(ppn), pph22: Math.round(pph22), pph23: Math.round(pph23), admin: admin, materai: materai, net: Math.round(net), margin: Math.round(margin), fv: Math.round(fv), hpp: Math.round(hpp), mPct: mPct, usePpn: usePpn, usePph22: usePph22 };
+}
+function skRoyUpdatePreview() {
+  var c = skRoyCalcLocal();
+  document.getElementById('rpInv').textContent = skRpFull(c.invoice);
+  document.getElementById('rpPpnLbl').textContent = c.usePpn ? '(-) PPN 11%' : '(-) PPN (tidak kena)';
+  document.getElementById('rpPpn').textContent = skRpFull(c.ppn);
+  document.getElementById('rpPph22Lbl').textContent = c.usePph22 ? '(-) PPh 22 (0,5%)' : '(-) PPh 22 (tidak kena)';
+  document.getElementById('rpPph22').textContent = skRpFull(c.pph22);
+  document.getElementById('rpPph23Row').hidden = c.pph23 <= 0;
+  document.getElementById('rpPph23').textContent = skRpFull(c.pph23);
+  document.getElementById('rpAdmin').textContent = skRpFull(c.admin);
+  document.getElementById('rpNet').textContent = skRpFull(c.net);
+  document.getElementById('rpMgnLbl').textContent = '(-) Margin Royalti (' + String(c.mPct).replace('.', ',') + '%)';
+  document.getElementById('rpMgn').textContent = skRpFull(c.margin);
+  document.getElementById('rpMatLbl').textContent = SKRY.manualMat ? '(-) Materai (manual)' : (c.invoice >= 5000000 ? '(-) Materai (auto ≥ 5 jt)' : '(-) Materai (< 5 jt = Rp 0)');
+  document.getElementById('rpMat').textContent = skRpFull(c.materai);
+  document.getElementById('rpFvRow').hidden = c.fv <= 0;
+  document.getElementById('rpFv').textContent = skRpFull(c.fv);
+  document.getElementById('rpHpp').textContent = skRpFull(c.hpp);
+  if (!SKRY.manualMat) document.getElementById('rMaterai').placeholder = c.invoice >= 5000000 ? '10000 (auto)' : '0 (auto)';
+}
+function skRoyCheckPo() {
+  var box = document.getElementById('rPoHint');
+  box.textContent = '';
+  var inv = document.getElementById('rInv').value.trim().toUpperCase();
+  var pd = skRoyPoDate(inv);
+  if (pd) {
+    if (!SKRY.editId) {
+      document.getElementById('rDate').value = pd;
+      if (SKRY.mkt !== 'TL') skRoySetMkt('TL');
+    }
+    box.appendChild(skEl('span', 'roy-badge', 'Tanggal transaksi dari PO: ' + skoIso(pd)));
+  }
+  var hit = SKRY.data && SKRY.data.existingPos && SKRY.data.existingPos[inv];
+  if (hit && (!SKRY.editId || hit.source !== 'Dashboard Royalti!' + SKRY.editId)) {
+    box.appendChild(skEl('span', 'roy-badge warn', 'PO ini sudah ada di data (' + hit.school + ', ' + skRpFull(hit.invoice) + ')'));
+  }
+}
+function skRoySetMkt(v) {
+  SKRY.mkt = v;
+  Array.prototype.forEach.call(document.querySelectorAll('#rMkt button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+  skRoyApplyDefaults();
+  skRoyUpdatePreview();
+}
+function skRoySetJenis(v) {
+  SKRY.jenis = v;
+  Array.prototype.forEach.call(document.querySelectorAll('#rJenis button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+  skRoyApplyDefaults();
+  skRoyUpdatePreview();
+}
+function skRoySetStatus(v) {
+  SKRY.status = v;
+  Array.prototype.forEach.call(document.querySelectorAll('#rStatus button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+  document.getElementById('rPaidBox').hidden = v !== 'Lunas';
+  if (v === 'Lunas' && !document.getElementById('rPaid').value && SKRY.data) document.getElementById('rPaid').value = SKRY.data.today || '';
+}
+function skRoySyncPills() {
+  var v = String(document.getElementById('rMarginPct').value || '').trim();
+  Array.prototype.forEach.call(document.querySelectorAll('#rMarginPills button'), function (b) { b.classList.toggle('on', b.getAttribute('data-p') === v); });
+}
+function skRoyResetForm() {
+  SKRY.editId = '';
+  SKRY.manualTax = false;
+  SKRY.manualMat = false;
+  SKRY.token = skoToken();
+  document.getElementById('rFormTitle').textContent = 'Input Royalti (Pinjam Bendera)';
+  document.getElementById('rSubmit').textContent = 'Simpan Royalti';
+  document.getElementById('rCancelEdit').hidden = true;
+  document.getElementById('rInv').value = '';
+  document.getElementById('rDate').value = (SKRY.data && SKRY.data.today) || '';
+  document.getElementById('rCv').value = 'SK';
+  document.getElementById('rSchool').value = '';
+  document.getElementById('rItem').value = '';
+  document.getElementById('rQty').value = '1';
+  document.getElementById('rInvoice').value = '';
+  document.getElementById('rMarginPct').value = '2';
+  document.getElementById('rMaterai').value = '';
+  document.getElementById('rFvPct').value = '0';
+  document.getElementById('rFsPct').value = '0';
+  document.getElementById('rFmPct').value = '0';
+  document.getElementById('rPaid').value = (SKRY.data && SKRY.data.today) || '';
+  document.getElementById('rPoHint').textContent = '';
+  skRoySetMkt('TL');
+  skRoySetJenis('Barang');
+  skRoySetStatus('Belum');
+  skRoySyncPills();
+  skRoyUpdatePreview();
+}
+function skRoyLoadEdit(r) {
+  var raw = r.raw || r;
+  SKRY.editId = r.id;
+  SKRY.manualTax = true;
+  SKRY.manualMat = true;
+  document.getElementById('rFormTitle').textContent = 'Edit Royalti ' + r.id;
+  document.getElementById('rSubmit').textContent = 'Simpan Perubahan';
+  document.getElementById('rCancelEdit').hidden = false;
+  document.getElementById('rInv').value = raw.inv || '';
+  document.getElementById('rDate').value = raw.date || '';
+  document.getElementById('rCv').value = raw.cv || 'SK';
+  document.getElementById('rSchool').value = raw.school || '';
+  document.getElementById('rItem').value = raw.item || '';
+  document.getElementById('rQty').value = raw.qty || 1;
+  document.getElementById('rInvoice').value = raw.invoice ? skNum(raw.invoice) : '';
+  document.getElementById('rMarginPct').value = raw.marginPct != null ? raw.marginPct : 2;
+  document.getElementById('rUsePpn').checked = !!raw.usePpn;
+  document.getElementById('rUsePph22').checked = !!raw.usePph22;
+  document.getElementById('rUsePph23M').checked = !!raw.usePph23Mamin;
+  document.getElementById('rUsePph23K').checked = !!raw.usePph23Kuli;
+  document.getElementById('rAdmin').value = raw.admin != null ? raw.admin : 10000;
+  document.getElementById('rMaterai').value = raw.materai != null ? raw.materai : 0;
+  document.getElementById('rFvPct').value = raw.fvPct || 0;
+  document.getElementById('rFsPct').value = raw.fsPct || 0;
+  document.getElementById('rFmPct').value = raw.fmPct || 0;
+  document.getElementById('rPaid').value = raw.paid || (SKRY.data && SKRY.data.today) || '';
+  skRoySetMkt(raw.mkt === 'OFF' ? 'OFF' : 'TL');
+  skRoySetJenis(raw.jenis || 'Barang');
+  skRoySetStatus(raw.status === 'Lunas' ? 'Lunas' : 'Belum');
+  skRoySyncPills();
+  skRoyCheckPo();
+  skRoyUpdatePreview();
+  skoSetMsg('rMsg', 'info', 'Mengedit ' + r.id + ' (' + r.inv + '). Ubah isian lalu klik Simpan Perubahan.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function skRoyRefreshDash() {
+  if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.getDashboardData === 'function') {
+    google.script.run.withSuccessHandler(function (p) { if (p && typeof skApplyPayload === 'function') skApplyPayload(p); }).getDashboardData();
+  }
+}
+function skRoySubmit() {
+  if (SKRY.busy) return;
+  var inv = document.getElementById('rInv').value.trim();
+  var date = document.getElementById('rDate').value;
+  var school = document.getElementById('rSchool').value.trim();
+  var invoice = skoNum(document.getElementById('rInvoice').value);
+  if (!inv) { skoSetMsg('rMsg', 'err', 'No. PO / Invoice belum diisi.'); return; }
+  if (!date) { skoSetMsg('rMsg', 'err', 'Tanggal transaksi belum diisi.'); return; }
+  if (!school) { skoSetMsg('rMsg', 'err', 'Nama sekolah belum diisi.'); return; }
+  if (!(invoice > 0)) { skoSetMsg('rMsg', 'err', 'Nilai Invoice (Rp) harus lebih dari 0.'); return; }
+  var matVal = document.getElementById('rMaterai').value.trim();
+  var payload = {
+    token: SKRY.token,
+    inv: inv, date: date, mkt: SKRY.mkt, cv: document.getElementById('rCv').value,
+    jenis: SKRY.jenis, school: school, item: document.getElementById('rItem').value.trim(),
+    qty: Math.max(1, Math.round(skoNum(document.getElementById('rQty').value) || 1)),
+    invoice: Math.round(invoice),
+    marginPct: Math.max(0, skoNum(document.getElementById('rMarginPct').value) || 0),
+    fvPct: Math.max(0, skoNum(document.getElementById('rFvPct').value) || 0),
+    fsPct: Math.max(0, skoNum(document.getElementById('rFsPct').value) || 0),
+    fmPct: Math.max(0, skoNum(document.getElementById('rFmPct').value) || 0),
+    usePpn: document.getElementById('rUsePpn').checked,
+    usePph22: document.getElementById('rUsePph22').checked,
+    usePph23Mamin: document.getElementById('rUsePph23M').checked,
+    usePph23Kuli: document.getElementById('rUsePph23K').checked,
+    admin: Math.max(0, Math.round(skoNum(document.getElementById('rAdmin').value) || 0)),
+    materai: (SKRY.manualMat && matVal !== '' && isFinite(skoNum(matVal))) ? Math.max(0, Math.round(skoNum(matVal))) : '',
+    status: SKRY.status,
+    paid: SKRY.status === 'Lunas' ? document.getElementById('rPaid').value : ''
+  };
+  var btn = document.getElementById('rSubmit'), wasEdit = SKRY.editId;
+  SKRY.busy = true; btn.disabled = true; btn.textContent = 'Menyimpan...';
+  function done() { SKRY.busy = false; btn.disabled = false; btn.textContent = wasEdit ? 'Simpan Perubahan' : 'Simpan Royalti'; }
+  var call = wasEdit
+    ? google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).editRoyalti(wasEdit, payload)
+    : google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).submitRoyalti(payload);
+  function onOk(res) {
+    done();
+    skoSetMsg('rMsg', 'ok', (wasEdit ? 'Perubahan disimpan' : (res.duplicate ? 'Royalti sudah tersimpan sebelumnya' : 'Royalti berhasil disimpan')) + ': ' + inv + ' (' + school + ', ID ' + res.id + ').');
+    skRoyResetForm();
+    skRoyOpen(true);
+    skRoyRefreshDash();
+  }
+  function onErr(e) {
+    done();
+    skoSetMsg('rMsg', 'err', 'Gagal menyimpan Royalti: ' + skoMsg(e));
+  }
+  return call;
+}
+function skRoyRenderList() {
+  var tbl = document.getElementById('rTable');
+  if (!tbl) return;
+  tbl.textContent = '';
+  var list = (SKRY.data && SKRY.data.recent) || [];
+  var q = (document.getElementById('rSearch').value || '').trim().toLowerCase();
+  var filtered = list.filter(function (r) {
+    if (SKRY.filter === 'belum' && r.status === 'Lunas') return false;
+    if (SKRY.filter === 'dash' && !r.isDashboard) return false;
+    if (q && (String(r.inv) + ' ' + String(r.school) + ' ' + String(r.item)).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  var thead = skEl('thead'), hr = skEl('tr');
+  [['Tanggal', ''], ['No. PO / Invoice', ''], ['Sekolah', ''], ['CV', ''], ['Invoice', 'num'], ['Net', 'num'], ['Margin', 'num'], ['Transfer Mitra', 'num'], ['Status', ''], ['Aksi', '']].forEach(function (h) { hr.appendChild(skEl('th', h[1], h[0])); });
+  thead.appendChild(hr); tbl.appendChild(thead);
+  var tb = skEl('tbody');
+  if (!filtered.length) {
+    var tr0 = skEl('tr'), td0 = skEl('td', '', 'Belum ada transaksi Royalti di filter ini.');
+    td0.colSpan = 10; td0.style.textAlign = 'center'; td0.style.padding = '18px'; td0.style.color = 'var(--muted)';
+    tr0.appendChild(td0); tb.appendChild(tr0); tbl.appendChild(tb); return;
+  }
+  filtered.forEach(function (r) {
+    var tr = skEl('tr');
+    tr.appendChild(skEl('td', '', skoIso(r.date)));
+    var tdInv = skEl('td', '', r.inv);
+    if (r.isDashboard) tdInv.appendChild(skEl('span', 'tag ok', 'Web'));
+    tr.appendChild(tdInv);
+    tr.appendChild(skEl('td', '', r.school));
+    tr.appendChild(skEl('td', '', r.cv));
+    tr.appendChild(skEl('td', 'num', skRpFull(r.invoice)));
+    tr.appendChild(skEl('td', 'num', skRpFull(r.net)));
+    tr.appendChild(skEl('td', 'num', skRpFull(r.margin)));
+    tr.appendChild(skEl('td', 'num', skRpFull(r.hpp)));
+    var tdSt = skEl('td');
+    tdSt.appendChild(skEl('span', 'tag ' + (r.status === 'Lunas' ? 'ok' : 'warn'), r.status === 'Lunas' ? 'Lunas ' + skoIso(r.paid) : 'Belum'));
+    tr.appendChild(tdSt);
+    var tdAc = skEl('td', 'roy-acts');
+    if (r.status !== 'Lunas') {
+      var bLun = skEl('button', 'lbtn', 'Lunas');
+      bLun.type = 'button';
+      bLun.addEventListener('click', function () {
+        bLun.disabled = true; bLun.textContent = '...';
+        var td = (SKRY.data && SKRY.data.today) || new Date().toISOString().slice(0, 10);
+        google.script.run.withSuccessHandler(function () {
+          skoSetMsg('rMsg', 'ok', r.inv + ' ditandai Lunas (' + skoIso(td) + ').');
+          skRoyOpen(true); skRoyRefreshDash();
+        }).withFailureHandler(function (e) {
+          bLun.disabled = false; bLun.textContent = 'Lunas';
+          skoSetMsg('rMsg', 'err', skoMsg(e));
+        }).updateRoyaltiStatus({ id: r.id, source: r.source, inv: r.inv, date: r.date, invoice: r.invoice }, td);
+      });
+      tdAc.appendChild(bLun);
+    }
+    if (r.isDashboard) {
+      var bEd = skEl('button', 'lbtn', 'Edit');
+      bEd.type = 'button';
+      bEd.addEventListener('click', function () { skRoyLoadEdit(r); });
+      tdAc.appendChild(bEd);
+      tdAc.appendChild(skoTwoStep('Hapus', 'Yakin?', function (b) {
+        b.disabled = true; b.textContent = '...';
+        google.script.run.withSuccessHandler(function () {
+          skoSetMsg('rMsg', 'ok', r.id + ' dihapus.');
+          skRoyOpen(true); skRoyRefreshDash();
+        }).withFailureHandler(function (e) {
+          b.disabled = false; b.textContent = 'Hapus';
+          skoSetMsg('rMsg', 'err', skoMsg(e));
+        }).deleteRoyaltiInput(r.id);
+      }));
+    }
+    tr.appendChild(tdAc);
+    tb.appendChild(tr);
+  });
+  tbl.appendChild(tb);
+}
+function skRoyInit() {
+  Array.prototype.forEach.call(document.querySelectorAll('#oModeBar button'), function (b) {
+    b.addEventListener('click', function () { skRoySetMode(b.getAttribute('data-m')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#rMkt button'), function (b) {
+    b.addEventListener('click', function () { skRoySetMkt(b.getAttribute('data-v')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#rJenis button'), function (b) {
+    b.addEventListener('click', function () { skRoySetJenis(b.getAttribute('data-v')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#rStatus button'), function (b) {
+    b.addEventListener('click', function () { skRoySetStatus(b.getAttribute('data-v')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#rMarginPills button'), function (b) {
+    b.addEventListener('click', function () {
+      document.getElementById('rMarginPct').value = b.getAttribute('data-p');
+      skRoySyncPills(); skRoyUpdatePreview();
+    });
+  });
+  document.getElementById('rInv').addEventListener('input', skRoyCheckPo);
+  document.getElementById('rInvoice').addEventListener('input', skRoyUpdatePreview);
+  document.getElementById('rInvoice').addEventListener('blur', function (e) {
+    var n = skoNum(e.target.value);
+    if (isFinite(n) && n > 0) e.target.value = skNum(Math.round(n));
+  });
+  document.getElementById('rMarginPct').addEventListener('input', function () { skRoySyncPills(); skRoyUpdatePreview(); });
+  ['rUsePpn', 'rUsePph22', 'rUsePph23M', 'rUsePph23K', 'rAdmin'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', function () { SKRY.manualTax = true; skRoyUpdatePreview(); });
+    document.getElementById(id).addEventListener('change', function () { SKRY.manualTax = true; skRoyUpdatePreview(); });
+  });
+  document.getElementById('rMaterai').addEventListener('input', function (e) { SKRY.manualMat = e.target.value.trim() !== ''; skRoyUpdatePreview(); });
+  ['rFvPct', 'rFsPct', 'rFmPct'].forEach(function (id) { document.getElementById(id).addEventListener('input', skRoyUpdatePreview); });
+  document.getElementById('rAddSchool').addEventListener('click', function () { skoSchoolModal(true); });
+  document.getElementById('rSubmit').addEventListener('click', skRoySubmit);
+  document.getElementById('rClear').addEventListener('click', function () { skRoyResetForm(); skoSetMsg('rMsg', '', ''); });
+  document.getElementById('rCancelEdit').addEventListener('click', function () { skRoyResetForm(); skoSetMsg('rMsg', '', ''); });
+  document.getElementById('rReload').addEventListener('click', function () { skRoyOpen(true); });
+  document.getElementById('rSearch').addEventListener('input', skRoyRenderList);
+  Array.prototype.forEach.call(document.querySelectorAll('#rFilter button'), function (b) {
+    b.addEventListener('click', function () {
+      SKRY.filter = b.getAttribute('data-f');
+      Array.prototype.forEach.call(document.querySelectorAll('#rFilter button'), function (x) { x.classList.toggle('on', x === b); });
+      skRoyRenderList();
+    });
+  });
+  skRoyUpdatePreview();
+}
+skRoyInit();
 
 // ---------- Pendaftar SNAPP (30 Nov, Muji: "firman can approve on the web dashboard") ----------
 // Schools that signed up in SNAPP. The list and the decision are the same server code EsKalasi runs (SignupWeb.js in
