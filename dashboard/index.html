@@ -701,7 +701,17 @@ html:has(.loader:not(.off)){overflow:hidden}
   #kppModal .mcard{width:100%!important;max-height:none!important;box-shadow:none!important;border:0!important;padding:0!important;overflow:visible!important}
   #kppModal .mact{display:none!important}
 }
-@media (max-width:760px){.axbar{gap:8px}.axbar .seg,.axhead .seg,#axSnSeg{overflow-x:auto;max-width:100%}#axSnSeg button{white-space:nowrap}.axhead .lbtn{margin-left:0}.kpp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid rgba(39,40,192,.18);border-radius:16px;padding:10px 14px;margin-bottom:14px;box-shadow:0 4px 16px rgba(15,23,42,.05)}
+.sbar[hidden]{display:none}
+.sbar-left{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sbar-lbl{font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--brand-ink)}
+.sbar-seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:11px;background:rgba(39,40,192,.07);border:1px solid rgba(39,40,192,.14)}
+.sbar-seg button{border:0;background:transparent;color:var(--ink2);font:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.sbar-seg button:hover{color:var(--brand)}
+.sbar-seg button.on{background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(39,40,192,.25)}
+.sbar-meta{font-size:12px;font-weight:600;color:var(--ink2);background:#f8fafc;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.sbar-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.axbar{gap:8px}.axbar .seg,.axhead .seg,#axSnSeg{overflow-x:auto;max-width:100%}#axSnSeg button{white-space:nowrap}.axhead .lbtn{margin-left:0}.kpp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sbar{padding:10px}.sbar-seg{max-width:100%;overflow-x:auto}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -761,7 +771,8 @@ html:has(.loader:not(.off)){overflow:hidden}
 <div class="pop" id="pop">
   <h4>Cara angka dihitung</h4>
   <ul>
-    <li><b>Invoice</b>: nilai invoice kotor (Qty x Harga), penjualan Barang.</li>
+    <li><b>Invoice</b>: nilai invoice kotor (Qty x Harga), penjualan Barang (atau sesuai mode Sumber data: Barang, Gabungan, atau Royalti).</li>
+    <li data-cost data-margin><b>Royalti (Pinjam Bendera)</b>: transaksi pinjam bendera (2023 to 2026) di tab Data Royalti. Dipisah secara default agar angka Barang murni tetap terlihat, dan bisa digabung lewat tombol di atas.</li>
     <li data-cost data-margin><b>Margin</b> 2023 to 2024: Nett - Cash Back - HPP. 2025: Nett - CB Sekolah - Insentif - CB Marketing - HPP. 2026: Net Invoice - CB Sekolah - CB Marketing - Insentif - HPP.</li>
     <li data-cost data-margin>Setiap baris dihitung ulang dengan rumus barisnya sendiri di file asli. PPh 22 yang ditulis "0,5%" dibaca 0,5%.</li>
     <li data-cost><b>Piutang</b>: invoice yang belum lunas. Umur = hari sejak tanggal order (waktu kirim + jangka waktu bayar). Jatuh tempo sekolah 30 hari setelah barang diterima (SNAPP). Invoice 2023 dan 2024 dihitung lunas.</li>
@@ -771,6 +782,7 @@ html:has(.loader:not(.off)){overflow:hidden}
 </div>
 
 <main class="page" id="page">
+  <section class="sbar" id="streamBar" hidden></section>
   <section class="hero" id="hero">
     <div class="hero-main">
       <i class="shape s1"></i><i class="shape s2"></i><i class="shape s3"></i>
@@ -1100,7 +1112,7 @@ html:has(.loader:not(.off)){overflow:hidden}
   // (marked _same when nothing changed, so the page can skip the redraw). Kept 7 days, 6 answers at most, and cleared
   // whenever the session changes (sign-in, Keluar, session over), so one account never sees another's copy. A read
   // with {fresh: true} (Perbarui) never shows the kept copy.
-  var KEEP = { getDashboardData: 1, getFinance: 1 }, KP = 'skd_keep:', KEEP_MAX = 6, KEEP_MS = 7 * 864e5, shown = {};
+  var KEEP = { getDashboardData: 1, getFinance: 1 }, KP = 'skd_keep2:', KEEP_MAX = 6, KEEP_MS = 7 * 864e5, shown = {};
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function keepKey(fn, args) {
     var a = JSON.parse(JSON.stringify(args || []));
@@ -1287,6 +1299,40 @@ function skStreamRows() {
 function skIsRoyaltiRow(r) {
   return /\broyalti\b/i.test(skDict('source', r[SKI.SOURCE]) || '');
 }
+function skRenderStreamBar() {
+  var bar = document.getElementById('streamBar');
+  if (!bar) return;
+  var hideTab = ['order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar'].indexOf(SKD.tab) >= 0;
+  bar.hidden = !SKD.canRoyalti || hideTab;
+  if (!SKD.canRoyalti) { bar.textContent = ''; return; }
+  bar.textContent = '';
+  var left = skEl('div', 'sbar-left');
+  left.appendChild(skEl('span', 'sbar-lbl', 'Tampilan data'));
+  var seg = skEl('div', 'sbar-seg');
+  seg.id = 'streamToggle';
+  [['barang', 'Barang (Tanpa Royalti)'], ['gabungan', 'Gabungan (+ Royalti)'], ['royalti', 'Royalti Saja']].forEach(function (m) {
+    var b = skEl('button', SKD.stream === m[0] ? 'on' : '', m[1]);
+    b.type = 'button';
+    b.setAttribute('data-stream', m[0]);
+    b.addEventListener('click', function () { skSetStream(m[0]); });
+    seg.appendChild(b);
+  });
+  left.appendChild(seg);
+  var rTot = 0;
+  (SKD.royaltiRows || []).forEach(function (r) { rTot += +r[SKI.INVOICE] || 0; });
+  left.appendChild(skEl('span', 'sbar-meta', 'Royalti 2023-2026: ' + skNum((SKD.royaltiRows || []).length) + ' baris · ' + skRp(rTot)));
+  bar.appendChild(left);
+  var act = skEl('div', 'sbar-act');
+  var bx = skEl('button', 'kpp-btn', 'Excel (.xlsx)'); bx.type = 'button'; bx.id = 'btnExportXlsx';
+  bx.title = 'Download laporan Excel real-time untuk KPP';
+  bx.addEventListener('click', skExportXlsx);
+  var bp = skEl('button', 'kpp-btn', 'PDF / Cetak'); bp.type = 'button'; bp.id = 'btnExportPdf';
+  bp.title = 'Lihat dan cetak ringkasan PDF real-time untuk KPP';
+  bp.addEventListener('click', skExportPdf);
+  act.appendChild(bx);
+  act.appendChild(bp);
+  bar.appendChild(act);
+}
 function skSetStream(mode) {
   if (!SKD.canRoyalti) mode = 'barang';
   if (mode !== 'barang' && mode !== 'gabungan' && mode !== 'royalti') mode = 'barang';
@@ -1300,9 +1346,15 @@ function skSetStream(mode) {
     });
     SKD.sel[g.key] = keep;
   });
+  skRenderStreamBar();
+  if (SKD.P) {
+    var hs = SKD.P.heroByStream && SKD.P.heroByStream[SKD.stream];
+    skHero(hs || SKD.P.hero);
+  }
   skRenderFilters();
   skUpdateFoot();
-  skRender();
+  if (SKD.tab === 'insight') skLoadInsight(SKIN.ym);
+  else skRender();
 }
 function skUpdateFoot() {
   var p = SKD.P; if (!p) return;
@@ -1462,7 +1514,8 @@ function skOnData(p) {
     return;
   }
   skLinks(p);
-  skHero(p.hero);
+  skRenderStreamBar();
+  skHero((p.heroByStream && p.heroByStream[SKD.stream]) || p.hero);
   SKIN.cache = {};
   if (SKD.tab === 'insight') skLoadInsight(SKIN.ym);
   skBuildGroups();
@@ -1520,21 +1573,6 @@ function skRenderFilters() {
   outer.textContent = '';
   var box = skEl('div', 'fgroups');
   outer.appendChild(box);
-  if (SKD.canRoyalti) {
-    var sw = skEl('div', 'kpp-stream');
-    sw.id = 'streamToggle';
-    sw.appendChild(skEl('span', 'flabel', 'Sumber'));
-    var sseg = skEl('div', 'seg');
-    [['barang', 'Barang'], ['gabungan', 'Gabungan'], ['royalti', 'Royalti']].forEach(function (m) {
-      var b = skEl('button', SKD.stream === m[0] ? 'on' : '', m[1]);
-      b.type = 'button';
-      b.setAttribute('data-stream', m[0]);
-      b.addEventListener('click', function () { skSetStream(m[0]); });
-      sseg.appendChild(b);
-    });
-    sw.appendChild(sseg);
-    box.appendChild(sw);
-  }
   SKD.groups.forEach(function (g) {
     if (g.values.length < 2 && g.key !== 'status') return;
     var wrap = skEl('div', 'fgroup');
@@ -1571,16 +1609,6 @@ function skRenderFilters() {
     seg.appendChild(b);
   });
   if (!SKD.inv) end.appendChild(seg);
-  if (SKD.canRoyalti) {
-    var bx = skEl('button', 'kpp-btn', 'Excel (.xlsx)'); bx.type = 'button'; bx.id = 'btnExportXlsx';
-    bx.title = 'Download laporan Excel real-time untuk KPP';
-    bx.addEventListener('click', skExportXlsx);
-    var bp = skEl('button', 'kpp-btn', 'PDF / Cetak'); bp.type = 'button'; bp.id = 'btnExportPdf';
-    bp.title = 'Lihat dan cetak ringkasan PDF real-time untuk KPP';
-    bp.addEventListener('click', skExportPdf);
-    end.appendChild(bx);
-    end.appendChild(bp);
-  }
   end.appendChild(reset);
   outer.appendChild(end);
 }
@@ -2733,6 +2761,8 @@ function skShowTab(name, el) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   // The greeting lives on Ringkasan; the monthly insight covers the whole business, so no filters there.
   document.getElementById('hero').style.display = name === 'ringkasan' ? '' : 'none';
+  var sbar = document.getElementById('streamBar');
+  if (sbar) sbar.hidden = !SKD.canRoyalti || ['order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar'].indexOf(name) >= 0;
   document.getElementById('filters').style.display = ['insight', 'order', 'approval', 'aplikasi', 'insentif', 'persiapan', 'pendaftar', 'modal'].indexOf(name) >= 0 ? 'none' : '';
   if (name === 'insight') { skLoadInsight(SKIN.ym); return; }
   if (name === 'aplikasi') { skAxOpen(false); return; }
@@ -2748,16 +2778,18 @@ function skShowTab(name, el) {
 var SKIN = { cache: {}, ym: 0 };
 function skLoadInsight(ym) {
   var body = document.getElementById('insightBody');
-  if (SKIN.cache[ym || 'last']) { skShowInsight(SKIN.cache[ym || 'last']); return; }
+  var stream = SKD.canRoyalti ? (SKD.stream || 'barang') : 'barang';
+  var ck = stream + '|' + (ym || 'last');
+  if (SKIN.cache[ck]) { skShowInsight(SKIN.cache[ck]); return; }
   body.classList.add('dim');
   google.script.run.withSuccessHandler(function (res) {
-    SKIN.cache[res.ym] = res;
-    if (!ym) SKIN.cache.last = res;
+    SKIN.cache[stream + '|' + res.ym] = res;
+    if (!ym) SKIN.cache[stream + '|last'] = res;
     skShowInsight(res);
   }).withFailureHandler(function (e) {
     body.classList.remove('dim');
     body.textContent = 'Insight gagal dimuat: ' + (e && e.message ? e.message : e);
-  }).getMonthlyReport(ym || null);
+  }).getMonthlyReport(ym || null, stream);
 }
 function skShowInsight(res) {
   var sel = document.getElementById('selMonth');
@@ -2841,7 +2873,8 @@ function skHero(h) {
   hl.appendChild(document.createTextNode(h.prevOmzet ? ', ' + h.change + ' dari ' + h.prevLabel + '.' : '.'));
   var chips = document.getElementById('hchips');
   chips.textContent = '';
-  (h.margin === undefined ? [] : [['Margin ' + skRp(h.margin) + ' (' + skPct(h.pct) + ')']]).concat([[skNum(h.invoices) + ' invoice'], [skNum(h.newSchools) + ' sekolah baru']])
+  var modeChip = SKD.canRoyalti ? [[SKD.stream === 'gabungan' ? 'Mode: Gabungan (+ Royalti)' : SKD.stream === 'royalti' ? 'Mode: Royalti Saja' : 'Mode: Barang (Tanpa Royalti)']] : [];
+  modeChip.concat(h.margin === undefined ? [] : [['Margin ' + skRp(h.margin) + ' (' + skPct(h.pct) + ')']]).concat([[skNum(h.invoices) + ' invoice'], [skNum(h.newSchools) + ' sekolah baru']])
     .forEach(function (c) { chips.appendChild(skEl('span', 'hchip', c[0])); });
   document.getElementById('podTitle').textContent = 'Sekolah teratas ' + h.label;
   var pod = document.getElementById('podium');
