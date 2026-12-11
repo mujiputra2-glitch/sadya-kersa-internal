@@ -571,6 +571,11 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
 .scrim{position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:55;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 .scrim.on{opacity:1;visibility:visible;transition:opacity .25s}
 
+.fmode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(39,40,192,.07);border:1px solid rgba(39,40,192,.22)}
+.fmode button{border:0;background:transparent;color:var(--ink2);font:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.fmode button:hover{color:var(--brand)}
+.fmode button[aria-pressed="true"]{background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(39,40,192,.24)}
+
 /* ---------- small screens ---------- */
 @media (max-width:1180px){.kstrip{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.side2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1020px){.g21{grid-template-columns:minmax(0,1fr)}}
@@ -587,9 +592,6 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
   .per select{flex:1;min-width:0}
   /* 23 Nov: with the CV switch the period row gets its own line so both stay readable */
   .per:has(#finCv:not([hidden])){flex:1 1 100%}
-.fmode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.06);border:1px solid var(--line)}
-.fmode button{border:0;background:transparent;color:var(--ink2);font:inherit;font-size:12px;font-weight:700;padding:5px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
-.fmode button[aria-pressed="true"]{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(15,23,42,.12)}
   #finAsk{display:none}
   .content{padding:16px 16px 96px}
   .cop.open.side{left:0;border-left:0}
@@ -741,7 +743,7 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
         <button class="menu" type="button" id="finMenu" aria-label="Buka menu" aria-controls="finSide"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
         <div class="ttl"><h1 id="finTitle">Ringkasan</h1><p id="finSub">Memuat laporan...</p></div>
         <div class="acts">
-          <div class="fmode" id="finMode" role="group" aria-label="Sumber data"><button type="button" data-mode="barang" aria-pressed="true">Barang</button><button type="button" data-mode="gabungan" aria-pressed="false">Gabungan</button><button type="button" data-mode="royalti" aria-pressed="false">Royalti</button></div>
+          <div class="fmode" id="finMode" role="group" aria-label="Sumber data"><button type="button" data-mode="barang" aria-pressed="true">Barang (Tanpa Royalti)</button><button type="button" data-mode="gabungan" aria-pressed="false">Gabungan (+ Royalti)</button><button type="button" data-mode="royalti" aria-pressed="false">Royalti Saja</button></div>
           <div class="per"><select id="finCv" aria-label="CV" hidden></select><select id="finPer" aria-label="Periode"></select><span id="finCustom" hidden><input type="date" id="finFrom" aria-label="Dari tanggal"> <input type="date" id="finTo" aria-label="Sampai tanggal"> <button class="btn" type="button" id="finApply">Terapkan</button></span></div>
           <button class="btn" type="button" id="finXlsx" title="Download laporan Excel real-time untuk KPP">Excel (.xlsx)</button>
           <button class="btn" type="button" id="finIsi" hidden>Isi data</button>
@@ -813,7 +815,7 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
   // (marked _same when nothing changed, so the page can skip the redraw). Kept 7 days, 6 answers at most, and cleared
   // whenever the session changes (sign-in, Keluar, session over), so one account never sees another's copy. A read
   // with {fresh: true} (Perbarui) never shows the kept copy.
-  var KEEP = { getDashboardData: 1, getFinance: 1 }, KP = 'skd_keep:', KEEP_MAX = 6, KEEP_MS = 7 * 864e5, shown = {};
+  var KEEP = { getDashboardData: 1, getFinance: 1 }, KP = 'skd_keep2:', KEEP_MAX = 6, KEEP_MS = 7 * 864e5, shown = {};
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function keepKey(fn, args) {
     var a = JSON.parse(JSON.stringify(args || []));
@@ -2077,7 +2079,8 @@ function vSumber() {
   var bankN = FIN.data.bank.lines.length; // P40: this company's lines only
   var ask = FIN_SITE !== 'ASK' ? '' : src(!!s.ask, 'Jurnal ASK (proyek)', s.ask ? 'Tersambung ke <a href="' + esc(s.ask.url) + '" target="_blank" rel="noopener">' + esc(s.ask.name) + '</a>: ' + s.ask.lines + ' baris jurnal, transaksi terakhir ' + esc(tgl(s.ask.last)) + '. Jurnal diisi di Google Sheet ini.' : esc(s.askError || 'Belum tersambung.')) +
     (can ? '<div class="card"><h2>Ganti jurnal ASK</h2><p class="sub">Hanya bila jurnal pindah ke Google Sheet lain. Tempel link Sheet-nya; tab Kode Akun, Jurnal Umum dan Daftar Proyek harus ada.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="askUrl" placeholder="https://docs.google.com/spreadsheets/d/..." aria-label="Link Google Sheet jurnal ASK" style="flex:1;min-width:240px"><button class="btn pri" type="button" id="askGo">Sambungkan</button></div><p class="msg" id="askMsg" role="status"></p></div>' : '');
-  return ask + (FIN_SITE !== 'SK' ? '' : src(true, 'File order 2026 (sekolah)', s.order.invoices + ' invoice dari data dashboard (semua CV di kolom CV: SK, SL, ASK, RS, TS; jurnal ASK ada di halaman ASK), terakhir ' + esc(tgl(s.order.last)) + '. Subtotal = penjualan; PPN dan PPh = potongan; HPP; cash back, CB marketing dan insentif = biaya langsung; Tgl Bayar = pelunasan.')) +
+  return ask + (FIN_SITE !== 'SK' ? '' : src(true, 'File order 2026 (sekolah)', s.order.invoices + ' invoice dari data dashboard (semua CV di kolom CV: SK, SL, ASK, RS, TS; jurnal ASK ada di halaman ASK), terakhir ' + esc(tgl(s.order.last)) + '. Subtotal = penjualan; PPN dan PPh = potongan; HPP; cash back, CB marketing dan insentif = biaya langsung; Tgl Bayar = pelunasan.') +
+    src(!!(s.royalti && s.royalti.invoices), 'Data Royalti (Pinjam Bendera)', s.royalti && s.royalti.invoices ? s.royalti.invoices + ' invoice tahun 2026 dari tab Data Royalti, terakhir ' + esc(tgl(s.royalti.last)) + '. Ditampilkan lewat tombol di bagian atas: Barang (Tanpa Royalti), Gabungan (+ Royalti), atau Royalti Saja.' : 'Belum ada invoice Royalti 2026 di tab Data Royalti.')) +
     src(bankN > 0, 'Rekening koran', bankN ? bankN + ' baris tersimpan. Tambah lewat Rekening koran.' : 'Belum ada. Upload PDF BRI di bagian Rekening koran.') +
     src(true, 'Siapa bisa apa', 'Diatur di tab Akses Dashboard, kolom Tab. "Keuangan" = melihat laporan (para pendiri). "Keuangan input" = juga mengisi: upload rekening koran, memilih akun, mengganti jurnal (Wildan dan Muji).');
 }
