@@ -213,7 +213,7 @@ tr.sum td{font-weight:700;border-top:1px solid var(--line2)}
 tr.total td{font-weight:800;font-size:15px;border-top:2px solid var(--ink);border-bottom:0;padding-top:14px}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
 .pill.t{background:var(--down-bg);color:var(--down)} .pill.s{background:var(--warn-bg);color:var(--warn)} .pill.r{background:#f1f2f6;color:var(--ink2)}
-.pill.ok{background:var(--up-bg);color:var(--up)} .pill.auto{background:var(--brand-soft);color:var(--brand-ink)}
+.pill.ok{background:var(--up-bg);color:var(--up)} .pill.auto{background:var(--brand-soft);color:var(--brand-ink)} .pill.roy{background:#efeaff;color:#5b21b6}
 .check{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:13px;font-weight:700}
 .check svg{width:16px;height:16px}
 .bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#f1f2f6;margin:6px 0 14px}
@@ -975,7 +975,7 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
 var FIN_SITE = 'SK', FIN_ASSETS = '/dashboard/assets/';
 var SITE = {
   SK: { brand: 'Sadya Kersa', sub: 'Keuangan sekolah (semua CV)', title: 'Keuangan Sadya Kersa (sekolah)', tab: 'Sekolah', load: 'Membaca file order 2026 dan rekening koran sekolah.', dash: true,
-    chips: [['todo', 'Perlu tindakan'], ['sip', 'SIPLah belum ketemu'], ['tal', 'Talangan pendiri'], ['auto', 'Sudah cocok'], ['all', 'Semua']], acc: [['SK', 'BRI a.n. SADYA KERSA (sekolah)']] },
+    chips: [['todo', 'Perlu tindakan'], ['sip', 'SIPLah belum ketemu'], ['roy', 'Royalti'], ['tal', 'Talangan pendiri'], ['auto', 'Sudah cocok'], ['all', 'Semua']], acc: [['SK', 'BRI a.n. SADYA KERSA (sekolah)']] },
   ASK: { brand: 'Amanah Sadya Kersa', sub: 'Keuangan ASK (proyek)', title: 'Keuangan Amanah Sadya Kersa (ASK)', tab: 'Proyek', load: 'Membaca jurnal ASK dan rekening koran ASK.', dash: false,
     chips: [], acc: [['ASK', 'BRI ASK (pembanding Kas Bri)']] }
 }[FIN_SITE];
@@ -1691,7 +1691,7 @@ function bindTutup() {
 
 // ---------- rekening koran ----------
 function accName(id) { var o = FIN.data.bank.options.filter(function (x) { return x.id === id; })[0]; return o ? o.name : id ? id : 'Belum ada akun'; }
-function statusPill(s) { return '<span class="pill ' + ({ 'Otomatis': 'auto', 'Dikonfirmasi': 'ok', 'Dijelaskan': 'ok', 'Perlu konfirmasi': 's', 'Perlu dicek': 't', 'Pembanding': 'r' }[s] || 'r') + '">' + esc(s) + '</span>'; }
+function statusPill(s) { return '<span class="pill ' + ({ 'Otomatis': 'auto', 'Dikonfirmasi': 'ok', 'Dijelaskan': 'ok', 'Royalti': 'roy', 'Perlu konfirmasi': 's', 'Perlu dicek': 't', 'Pembanding': 'r' }[s] || 'r') + '">' + esc(s) + '</span>'; }
 function initials(s) { var w = String(s || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/); return ((w[0] || '?').charAt(0) + (w[1] || '').charAt(0)).toUpperCase(); }
 function vBank() {
   var b = FIN.data.bank, can = FIN.data.can.input;
@@ -1700,14 +1700,15 @@ function vBank() {
     '<div class="t"><b>Upload rekening koran BRI</b><span>Tarik PDF dari IBBIZ ke sini, atau pilih file. Baris yang sudah ada dilewati.</span><p class="msg" id="bkMsg" role="status"></p></div>' +
     '<select id="bkAcc" aria-label="Rekening">' + SITE.acc.map(function (a) { return '<option value="' + a[0] + '">' + esc(a[1]) + '</option>'; }).join('') + '</select>' +
     '<label class="btn pri" for="bkFile">Pilih PDF</label><input type="file" id="bkFile" accept="application/pdf,.pdf" hidden></div>' : '';
-  var flt = { todo: function (l) { return l.status === 'Perlu dicek' || l.status === 'Perlu konfirmasi' || (l.tal && l.tal.sisa > 1); }, tal: function (l) { return !!l.tal; }, sip: function (l) { return l.siplah && !l.inv; }, all: function () { return true; }, auto: function (l) { return l.status === 'Otomatis' || l.status === 'Dikonfirmasi'; }, ask: function (l) { return l.account === 'ASK'; } }[FIN.bankFilter];
+  var flt = { todo: function (l) { return l.status === 'Perlu dicek' || l.status === 'Perlu konfirmasi' || (l.tal && l.tal.sisa > 1); }, tal: function (l) { return !!l.tal; }, sip: function (l) { return l.siplah && !l.inv; }, roy: function (l) { return !!l.royalti || l.lini === 'Royalti'; }, all: function () { return true; }, auto: function (l) { return l.status === 'Otomatis' || l.status === 'Dikonfirmasi'; }, ask: function (l) { return l.account === 'ASK'; } }[FIN.bankFilter];
   var one = cvOne(), ls = b.lines.filter(flt).filter(function (l) { return !one || l.cv === one; }), lastDay = '';
   var opt = function (sel) { return '<option value="">Pilih akun...</option>' + b.options.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join(''); };
   var rows = ls.map(function (l) {
     var dayH = l.date !== lastDay ? '<div class="day">' + esc(tgl(l.date)) + '</div>' : ''; lastDay = l.date;
     var edit = can && l.account === 'SK' && (l.status === 'Perlu dicek' || l.status === 'Perlu konfirmasi'), inflow = !!l.credit;
+    var liniTag = l.account === 'SK' && inflow && (l.royalti || l.lini === 'Royalti' ? '<span class="cvtag" style="background:#efeaff;color:#5b21b6">Royalti</span>' : (l.lini === 'Barang' || l.inv ? '<span class="cvtag" style="background:#e8f5e9;color:#1b5e20">Barang</span>' : ''));
     return dayH + '<div class="tx" data-id="' + esc(l.id) + '" data-inv="' + esc(l.inv) + '"><span class="av' + (inflow ? ' in' : '') + '">' + esc(initials(l.desc)) + '</span>' +
-      '<div class="d"><b>' + esc(l.desc || 'Mutasi bank') + (l.account === 'SK' && l.cv && l.cv !== 'SK' ? '<span class="cvtag">CV ' + esc(l.cv) + '</span>' : '') + (l.pendiri ? '<span class="cvtag" style="background:#fff1ea;color:var(--accent)">Talangan pendiri?</span>' : '') + '</b><span>' + esc(l.time) + ' · ' + (l.account === 'ASK' ? 'Rekening ASK, dicocokkan dengan Kas Bri' : esc(accName(l.acc))) + (l.note ? ' · ' + esc(l.note) : '') + '</span></div>' +
+      '<div class="d"><b>' + esc(l.desc || 'Mutasi bank') + liniTag + (l.account === 'SK' && l.cv && l.cv !== 'SK' ? '<span class="cvtag">CV ' + esc(l.cv) + '</span>' : '') + (l.pendiri ? '<span class="cvtag" style="background:#fff1ea;color:var(--accent)">Talangan pendiri?</span>' : '') + '</b><span>' + esc(l.time) + ' · ' + (l.account === 'ASK' ? 'Rekening ASK, dicocokkan dengan Kas Bri' : esc(accName(l.acc))) + (l.note ? ' · ' + esc(l.note) : '') + '</span></div>' +
       '<div class="a' + (inflow ? ' in' : '') + '">' + (l.account === 'SK' ? drn({ t: 'ent', key: 'K|' + l.id }, inflow ? '+' + rp(l.credit) : '-' + rp(l.debit), l.credit || l.debit, 'Mutasi bank ' + tgl(l.date)) : (inflow ? '+' + rp(l.credit) : '-' + rp(l.debit))) + '<div style="margin-top:4px">' + statusPill(l.status) + '</div></div>' +
       (l.tal ? talRow(l, can) : '') + (l.kandidat ? poRow(l, can) : '') +
       (edit ? '<div class="edit"><select class="bkSel" aria-label="Akun untuk baris ini">' + opt(l.acc) + '</select>' + (FIN_SITE === 'SK' ? '<select class="bkCv" aria-label="CV untuk baris ini" style="flex:0 0 auto;min-width:120px">' + ['', 'SK', 'SL', 'ASK', 'RS', 'TS'].map(function (c) { return '<option value="' + c + '"' + (c === (l.cvSet || '') ? ' selected' : '') + '>' + (c ? 'CV ' + c : 'CV ikut invoice') + '</option>'; }).join('') + '</select>' : '') + (l.debit && openBills().length ? '<select class="bkTg" aria-label="Tagihan vendor yang dibayar" style="flex:0 0 auto;min-width:170px"><option value="">Tagihan vendor (kalau bayar vendor)</option>' + openBills().map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.vendor + ' ' + (b.no || b.id) + ', sisa ' + rp(b.sisa)) + '</option>'; }).join('') + '</select>' : '') +
