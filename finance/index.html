@@ -587,6 +587,9 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
   .per select{flex:1;min-width:0}
   /* 23 Nov: with the CV switch the period row gets its own line so both stay readable */
   .per:has(#finCv:not([hidden])){flex:1 1 100%}
+.fmode{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.06);border:1px solid var(--line)}
+.fmode button{border:0;background:transparent;color:var(--ink2);font:inherit;font-size:12px;font-weight:700;padding:5px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.fmode button[aria-pressed="true"]{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(15,23,42,.12)}
   #finAsk{display:none}
   .content{padding:16px 16px 96px}
   .cop.open.side{left:0;border-left:0}
@@ -738,7 +741,9 @@ html.cop-lock,html.cop-lock body{overflow:hidden}
         <button class="menu" type="button" id="finMenu" aria-label="Buka menu" aria-controls="finSide"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
         <div class="ttl"><h1 id="finTitle">Ringkasan</h1><p id="finSub">Memuat laporan...</p></div>
         <div class="acts">
+          <div class="fmode" id="finMode" role="group" aria-label="Sumber data"><button type="button" data-mode="barang" aria-pressed="true">Barang</button><button type="button" data-mode="gabungan" aria-pressed="false">Gabungan</button><button type="button" data-mode="royalti" aria-pressed="false">Royalti</button></div>
           <div class="per"><select id="finCv" aria-label="CV" hidden></select><select id="finPer" aria-label="Periode"></select><span id="finCustom" hidden><input type="date" id="finFrom" aria-label="Dari tanggal"> <input type="date" id="finTo" aria-label="Sampai tanggal"> <button class="btn" type="button" id="finApply">Terapkan</button></span></div>
+          <button class="btn" type="button" id="finXlsx" title="Download laporan Excel real-time untuk KPP">Excel (.xlsx)</button>
           <button class="btn" type="button" id="finIsi" hidden>Isi data</button>
           <button class="btn" type="button" id="finCall" title="Telepon asisten keuangan (suara)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M5.5 3h2.2l1.1 3.3-1.6 1.1a10.5 10.5 0 0 0 5.4 5.4l1.1-1.6L17 12.3v2.2A1.5 1.5 0 0 1 15.5 16C9.2 16 4 10.8 4 4.5A1.5 1.5 0 0 1 5.5 3z"/></svg>Telepon</button>
           <button class="btn pri" type="button" id="finAsk"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M6.5 8.5h7M6.5 11h4.5"/></svg>Tanya Copilot</button>
@@ -972,7 +977,7 @@ var SITE = {
   ASK: { brand: 'Amanah Sadya Kersa', sub: 'Keuangan ASK (proyek)', title: 'Keuangan Amanah Sadya Kersa (ASK)', tab: 'Proyek', load: 'Membaca jurnal ASK dan rekening koran ASK.', dash: false,
     chips: [], acc: [['ASK', 'BRI ASK (pembanding Kas Bri)']] }
 }[FIN_SITE];
-var FIN = { data: null, co: FIN_SITE, cv: 'ALL', tab: 'ringkasan', from: '', to: '', charts: [], bankFilter: FIN_SITE === 'ASK' ? 'all' : 'todo', open: {} };
+var FIN = { data: null, co: FIN_SITE, cv: 'ALL', mode: 'barang', tab: 'ringkasan', from: '', to: '', charts: [], bankFilter: FIN_SITE === 'ASK' ? 'all' : 'todo', open: {} };
 // The server sends both companies; this page keeps its own notes (f.co, Finance.js) and bank lines, and counts again.
 function finSiteData(d) {
   d.flags = (d.flags || []).filter(function (f) { return (f.co || 'SK') === FIN_SITE; });
@@ -992,6 +997,7 @@ function finSiteUi() {
   if (!SITE.dash) $('finDash').remove();
   // 23 Nov: the four CVs and Penyesuaian are the SK side's only
   if (FIN_SITE !== 'SK') { ['adj', 'vendor', 'patuh', 'laporan', 'tutup', 'buku'].forEach(function (t) { var at = document.querySelector('#finNav [data-tab="' + t + '"]'); if (at) at.remove(); }); $('finCv').remove(); }
+  if (FIN_SITE !== 'SK') { if ($('finMode')) $('finMode').remove(); if ($('finXlsx')) $('finXlsx').remove(); }
   if ($('finLoadTxt')) $('finLoadTxt').textContent = SITE.load;
   Array.prototype.forEach.call(document.querySelectorAll('#finCo button'), function (b) { if (b.getAttribute('data-co') !== FIN_SITE) b.remove(); else b.setAttribute('aria-pressed', 'true'); });
 }
@@ -1018,7 +1024,13 @@ function isoDay(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' 
 // 23 Nov (founders: "SK has 4 entity ... keuangan need to seperate"): on the SK page FIN.cv picks one CV's report
 function cvOne() { return FIN_SITE === 'SK' && FIN.cv !== 'ALL' && FIN.data && FIN.data.reportsCv && FIN.data.reportsCv[FIN.cv] ? FIN.cv : ''; }
 function rep(co) { var c = co || FIN.co; return c === 'SK' && cvOne() ? FIN.data.reportsCv[FIN.cv] : FIN.data.reports[c]; }
-function coName(co) { var c = co || FIN.co; return c === 'SK' ? (cvOne() ? 'Sekolah, CV ' + FIN.cv : 'Sekolah') : { ASK: 'Proyek (ASK)' }[c]; }
+function modeLabel(m) { return m === 'gabungan' ? 'Barang + Royalti' : m === 'royalti' ? 'Royalti (Pinjam Bendera)' : 'Barang'; }
+function coName(co) {
+  var c = co || FIN.co;
+  if (c !== 'SK') return { ASK: 'Proyek (ASK)' }[c];
+  var base = cvOne() ? 'Sekolah, CV ' + FIN.cv : 'Sekolah';
+  return FIN.mode && FIN.mode !== 'barang' ? base + ' · ' + modeLabel(FIN.mode) : base;
+}
 function skPart() { var s = FIN.data.sk; return cvOne() && s.byCv && s.byCv[FIN.cv] ? s.byCv[FIN.cv] : s; }
 function pct(a, b) { return b ? (Math.round(a / b * 1000) / 10).toString().replace('.', ',') + '%' : ''; }
 function sevPill(s) { return '<span class="pill ' + ({ Tinggi: 't', Sedang: 's', Rendah: 'r' }[s] || 'r') + '">' + esc(s) + '</span>'; }
@@ -1068,7 +1080,7 @@ function finLoad(fresh) {
     if (FIN.data) { FIN.err = e && e.message ? e.message : String(e); finStamp(); return; }
     $('finSub').textContent = '';
     $('finMain').innerHTML = '<div class="card empty"><b>Laporan belum bisa dibuka</b>' + esc(e && e.message ? e.message : e) + '<p><button class="btn" type="button" onclick="finLoad()">Coba lagi</button></p></div>';
-  }).getFinance({ from: FIN.from, to: FIN.to, fresh: fresh === true });
+  }).getFinance({ from: FIN.from, to: FIN.to, mode: FIN_SITE === 'SK' ? FIN.mode : 'barang', fresh: fresh === true });
 }
 function finHm(t) { var x = new Date(t); return ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
 // The subtitle: company, period, and how old the data is.
@@ -1202,8 +1214,9 @@ function vRingkasan() {
 function cvNote() {
   if (FIN_SITE !== 'SK') return '';
   var s = FIN.data.sk || {}, one = cvOne();
-  if (one) return '<p class="cvnote">Hanya CV ' + esc(one) + '. Uang CV ' + esc(one) + ' yang masuk ke rekening a.n. SADYA KERSA tampil sebagai "Uang CV ini di rekening CV lain"; pilih Semua CV untuk gabungannya.</p>';
-  return (s.cvs || []).length > 1 ? '<p class="cvnote">Gabungan CV ' + esc(listId(s.cvs)) + '. Pilih satu CV di kanan atas untuk laporannya sendiri.</p>' : '';
+  var mInfo = FIN.mode === 'gabungan' ? 'Mode Gabungan (Barang + Royalti Pinjam Bendera). ' : FIN.mode === 'royalti' ? 'Mode Royalti (Pinjam Bendera saja). ' : '';
+  if (one) return '<p class="cvnote">' + mInfo + 'Hanya CV ' + esc(one) + '. Uang CV ' + esc(one) + ' yang masuk ke rekening a.n. SADYA KERSA tampil sebagai "Uang CV ini di rekening CV lain"; pilih Semua CV untuk gabungannya.</p>';
+  return (mInfo || (s.cvs || []).length > 1) ? '<p class="cvnote">' + mInfo + ((s.cvs || []).length > 1 ? 'Gabungan CV ' + esc(listId(s.cvs)) + '. Pilih satu CV di kanan atas untuk laporannya sendiri.' : '') + '</p>' : '';
 }
 function listId(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' dan ' + a[a.length - 1]; }
 // one month's number: the same click as the tiles, for that month only
@@ -1604,8 +1617,8 @@ function vLaporan() {
   var pj = (d.pajak && d.pajak.list || []).filter(function (r) { return !one || r.cv === one; });
   var fl = (d.flags || []).filter(function (f) { return !f.done && (f.co || 'SK') === 'SK'; });
   var penting = fl.filter(function (f) { return /Bank sekolah|Invoice sekolah|Pendiri|Cash back|File order|Tutup buku/.test(f.area); }).slice(0, 8).map(function (f) { return '<li>' + esc(f.problem) + '</li>'; }).join('');
-  return '<div class="card lap"><div class="lap-act no-print"><p class="sub" style="margin:0">' + (one ? 'Laporan CV ' + esc(one) + '.' : 'Gabungan semua CV: untuk pendiri, bukan laporan resmi satu badan. Pilih satu CV di kanan atas untuk laporan per CV.') + ' Ganti periode di kanan atas (misalnya satu bulan untuk laporan bulanan).</p><button class="btn pri" type="button" id="lapPrint">Cetak / simpan PDF</button></div>' +
-    '<div class="lap-h"><b>' + esc(nm) + '</b><span>Laporan keuangan · ' + esc(per) + '</span><small>Disusun sistem dari file order, rekening koran dan penyesuaian, ' + esc(tglLong(d.period.today)) + '. Belum diaudit.</small></div>' +
+  return '<div class="card lap"><div class="lap-act no-print"><p class="sub" style="margin:0">' + (one ? 'Laporan CV ' + esc(one) + '.' : 'Gabungan semua CV: untuk pendiri, bukan laporan resmi satu badan. Pilih satu CV di kanan atas untuk laporan per CV.') + ' Sumber: ' + esc(modeLabel(FIN.mode)) + '. Ganti periode di kanan atas (misalnya satu bulan untuk laporan bulanan).</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="lapXlsx">Excel (.xlsx)</button><button class="btn pri" type="button" id="lapPrint">Cetak / simpan PDF</button></div></div>' +
+    '<div class="lap-h"><b>' + esc(nm) + '</b><span>Laporan keuangan · ' + esc(modeLabel(FIN.mode)) + ' · ' + esc(per) + '</span><small>Disusun sistem secara real-time, ' + esc(tglLong(d.period.today)) + '. Belum diaudit.</small></div>' +
     '<h3>1. Laporan posisi keuangan per ' + esc(tglLong(d.period.to)) + '</h3><div class="tw"><table><tbody>' +
     '<tr class="grp open"><td>Aset</td><td></td></tr>' + items(N.aset, 'aset') + line('Jumlah aset', N.totalAset, 'sum', { t: 'acc', g: ASET_G, m: 'bal', s: 'aset', tol: 12 }) +
     '<tr class="grp open"><td>Kewajiban</td><td></td></tr>' + items(N.kewajiban, 'kew') + line('Jumlah kewajiban', N.totalKewajiban, 'sum', lapKew) +
@@ -1627,7 +1640,10 @@ function vLaporan() {
     '<p><b>e. Hal penting yang memengaruhi angka di atas.</b></p>' + (penting ? '<ul>' + penting + '</ul>' : '<p>Tidak ada catatan terbuka.</p>') +
     '</div><div class="lap-ttd"><div>Disiapkan oleh<br><br><br>Wildan</div><div>Disetujui oleh<br><br><br>Firman</div></div></div>';
 }
-function bindLaporan() { var b = $('lapPrint'); if (b) b.addEventListener('click', function () { window.print(); }); }
+function bindLaporan() {
+  var b = $('lapPrint'); if (b) b.addEventListener('click', function () { window.print(); });
+  var x = $('lapXlsx'); if (x) x.addEventListener('click', finExportXlsx);
+}
 
 // ---------- tutup buku (24 Nov, P50) ----------
 function vTutup() {
@@ -2893,7 +2909,7 @@ function bkLoad() {
       // a lost answer (the 90 s limit): the other tries may still answer; any other problem, or the last try, is shown
       if (/detik tanpa jawaban/.test(msg) && (fails < tries || tries < 3)) return;
       over = true; clearTimeout(timer); BKS.loading = false; BKS.err = msg; bkDone();
-    }).finLedger({ from: FIN.from, to: FIN.to });
+    }).finLedger({ from: FIN.from, to: FIN.to, mode: FIN_SITE === 'SK' ? FIN.mode : 'barang' });
     if (tries < 3) timer = setTimeout(function () { if (live()) ask(); }, BKS.retryMs || 15000);
   };
   ask();
@@ -3367,12 +3383,111 @@ function rdInit() {
     if ((b = t.closest('[data-go]'))) { var tab = b.getAttribute('data-go'); rdClose(); if (tab === 'bank') FIN.bankFilter = 'all'; finTab(tab); }
   });
 }
+function finExportXlsx() {
+  if (!FIN.data) { toast('Data laporan masih dimuat.'); return; }
+  var d = FIN.data, R = rep(), L = R.labaRugi, N = R.neraca, one = cvOne();
+  var crcT = (function () {
+    var t = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; }
+    return t;
+  })();
+  function crc32(u8) { var c = 0xffffffff; for (var i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function enc(s) { return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : new Uint8Array(unescape(encodeURIComponent(s)).split('').map(function (c) { return c.charCodeAt(0); })); }
+  function u16(v) { return [v & 255, (v >> 8) & 255]; }
+  function u32(v) { return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]; }
+  function xe(s) { return String(s == null ? '' : s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function colN(i) { var s = '', n = i + 1; while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function sxml(rows) {
+    var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r] || []; out.push('<row r="' + (r + 1) + '">');
+      for (var c = 0; c < row.length; c++) {
+        var v = row[c], ref = colN(c) + (r + 1);
+        if (v === null || v === undefined || v === '') continue;
+        if (typeof v === 'number' && isFinite(v)) out.push('<c r="' + ref + '"' + (r === 0 ? ' s="1"' : ' s="2"') + '><v>' + v + '</v></c>');
+        else { var sv = String(v); if (/^[=+\-@]/.test(sv)) sv = "'" + sv; out.push('<c r="' + ref + '" t="inlineStr"' + (r === 0 ? ' s="1"' : '') + '><is><t>' + xe(sv) + '</t></is></c>'); }
+      }
+      out.push('</row>');
+    }
+    out.push('</sheetData></worksheet>'); return out.join('');
+  }
+  var lrRows = [['Pos Laba Rugi', 'Akun', 'Jumlah (Rp)'], ['Periode: ' + d.period.from + ' s/d ' + d.period.to, 'Sumber: ' + modeLabel(FIN.mode), one ? 'CV ' + one : 'Semua CV']];
+  [['jual', 1], ['potong', -1], ['hpp', -1], ['langsung', -1], ['ops', -1], ['lainin', 1], ['lainout', -1], ['pajak', -1]].forEach(function (g) {
+    ((L.items && L.items[g[0]]) || []).forEach(function (x) { lrRows.push([x.name, x.acc || '', x.amount * g[1]]); });
+  });
+  lrRows.push(['Penjualan bersih', '', L.bersih], ['Laba kotor', '', L.kotor], ['Laba operasional', '', L.operasional], ['Laba sebelum pajak', '', L.sebelumPajak], ['Laba bersih', '', L.laba]);
+  var nrRows = [['Kelompok', 'Pos Neraca', 'Akun', 'Jumlah (Rp)']];
+  N.aset.forEach(function (x) { nrRows.push(['Aset', x.name, x.acc || '', x.amount]); });
+  nrRows.push(['Aset', 'Jumlah aset', '', N.totalAset]);
+  N.kewajiban.forEach(function (x) { nrRows.push(['Kewajiban', x.name, x.acc || '', x.amount]); });
+  nrRows.push(['Kewajiban', 'Jumlah kewajiban', '', N.totalKewajiban]);
+  N.ekuitas.forEach(function (x) { nrRows.push(['Ekuitas', x.name, x.acc || '', x.amount]); });
+  nrRows.push(['Ekuitas', 'Jumlah ekuitas', '', N.totalEkuitas]);
+  var pjRows = [['CV', 'Skema', 'Laba Sebelum Pajak (Rp)', 'CB Sekolah (Rp)', 'PPh Perkiraan (Rp)', 'Sudah Dipungut (Rp)', 'Kurang Bayar (Rp)']];
+  ((d.pajak && d.pajak.list) || []).filter(function (r) { return !one || r.cv === one; }).forEach(function (r) {
+    pjRows.push([r.cv, r.skema || '-', r.sebelumPajak, r.koreksiP21 || 0, r.pajak, r.kredit || 0, r.kurang || 0]);
+  });
+  var bbRows = [['Tanggal', 'CV', 'Akun', 'Nama Akun', 'Debet (Rp)', 'Kredit (Rp)', 'Uraian', 'Referensi', 'Pihak']];
+  if (BKS && BKS.B && BKS.B.baris) {
+    var ctx = bkCtx();
+    BKS.B.baris.forEach(function (b) {
+      var e = BKS.B.entri[b[0]]; if (!e) return;
+      if (e[2] < ctx.from || e[2] > ctx.to) return;
+      if (ctx.cv !== 'ALL' ? (e[6] === 'A' || e[3] !== ctx.cv) : e[6] === 'S') return;
+      bbRows.push([b[7] || e[2], e[3], b[1], (BKS.B.akun && BKS.B.akun[b[1]]) || '', b[2], b[3], b[8] || e[4], e[5], b[4] || '']);
+    });
+  }
+  var sheets = [
+    { name: 'Laba Rugi', rows: lrRows },
+    { name: 'Neraca', rows: nrRows },
+    { name: 'Perkiraan PPh', rows: pjRows },
+    { name: 'Buku Besar', rows: bbRows }
+  ];
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    sheets.map(function (_, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    sheets.map(function (s, i) { return '<sheet name="' + xe(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>';
+  var wrels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map(function (_, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+    '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>';
+  var files = [{ name: '[Content_Types].xml', data: ct }, { name: '_rels/.rels', data: rels }, { name: 'xl/workbook.xml', data: wb }, { name: 'xl/_rels/workbook.xml.rels', data: wrels }, { name: 'xl/styles.xml', data: styles }];
+  sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sxml(s.rows) }); });
+  var parts = [], central = [], offset = 0;
+  files.forEach(function (f) {
+    var nm = enc(f.name), dt = enc(f.data), cr = crc32(dt), sz = dt.length;
+    var lh = new Uint8Array([].concat([0x50, 0x4b, 0x03, 0x04], u16(20), u16(0), u16(0), u16(0), u16(0), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0)));
+    parts.push(lh, nm, dt);
+    var cd = new Uint8Array([].concat([0x50, 0x4b, 0x01, 0x02], u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset)));
+    central.push(cd, nm); offset += lh.length + nm.length + sz;
+  });
+  var cdSize = central.reduce(function (s, a) { return s + a.length; }, 0);
+  var eocd = new Uint8Array([].concat([0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
+  var blob = new Blob(parts.concat(central, [eocd]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  var url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'SadyaKersa-Keuangan-' + (FIN.mode || 'barang') + '-' + (one || 'ALL') + '.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  return blob;
+}
+
 function skStart() {
   finSiteUi();
   rdInit();
   callInit();
   copStart();
   finPeriods();
+  if ($('finMode')) $('finMode').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    var m = b.getAttribute('data-mode');
+    if (m === FIN.mode) return;
+    FIN.mode = m; FIN.sel = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#finMode button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    BKS.B = null; BKS.key = '';
+    finLoad();
+  });
+  if ($('finXlsx')) $('finXlsx').addEventListener('click', finExportXlsx);
   $('finIsi').addEventListener('click', function () { finTab('bank'); });
   $('finNav').addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (b) finTab(b.getAttribute('data-tab')); });
   $('finCo').addEventListener('click', function (e) {
