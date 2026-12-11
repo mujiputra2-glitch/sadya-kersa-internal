@@ -677,7 +677,31 @@ html:has(.loader:not(.off)){overflow:hidden}
 .dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
 .twrap td .sub2{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .twrap td.issues{white-space:normal;min-width:200px;max-width:340px;line-height:1.45}
-@media (max-width:760px){.axbar{gap:8px}.axbar .seg,.axhead .seg,#axSnSeg{overflow-x:auto;max-width:100%}#axSnSeg button{white-space:nowrap}.axhead .lbtn{margin-left:0}}
+.kpp-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:6px 11px;border-radius:10px;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s,background .15s}
+.kpp-btn:hover{border-color:var(--brand);color:var(--brand-ink);background:var(--brand-soft)}
+.kpp-btn svg{width:14px;height:14px}
+.kpp-stream{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(39,40,192,.06);border:1px solid rgba(39,40,192,.14)}
+.kpp-stream .flabel{margin:0 2px 0 0;color:var(--brand-ink)}
+#kppModal .mcard{width:min(860px,96vw);max-height:90vh;overflow:auto}
+.kpp-print-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--brand);padding-bottom:10px;margin-bottom:14px}
+.kpp-print-head h3{margin:0;font-size:17px;color:var(--brand-ink)}
+.kpp-print-head small{display:block;color:var(--muted);margin-top:3px}
+.kpp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpp-kpi{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kpp-kpi span{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.kpp-kpi b{display:block;font-size:15px;margin-top:3px}
+.kpp-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px}
+.kpp-tbl th,.kpp-tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+.kpp-tbl th.num,.kpp-tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+.kpp-tbl th{background:#f8fafc;color:var(--ink2);font-weight:700}
+.kpp-note{font-size:11.5px;color:var(--ink2);background:#f8fafc;border-radius:10px;padding:10px 12px;line-height:1.5}
+@media print{
+  body>*:not(#kppModal){display:none!important}
+  #kppModal{position:static!important;display:block!important;background:#fff!important;padding:0!important}
+  #kppModal .mcard{width:100%!important;max-height:none!important;box-shadow:none!important;border:0!important;padding:0!important;overflow:visible!important}
+  #kppModal .mact{display:none!important}
+}
+@media (max-width:760px){.axbar{gap:8px}.axbar .seg,.axhead .seg,#axSnSeg{overflow-x:auto;max-width:100%}#axSnSeg button{white-space:nowrap}.axhead .lbtn{margin-left:0}.kpp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -886,6 +910,8 @@ html:has(.loader:not(.off)){overflow:hidden}
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="qData" placeholder="Cari sekolah, item, no. invoice atau no. PO..."></label>
         <span class="info" id="infoData"></span>
         <span style="margin-left:auto"></span>
+        <button class="kpp-btn" id="btnDataXlsx" type="button" title="Download Excel real-time untuk KPP">Excel (.xlsx)</button>
+        <button class="kpp-btn" id="btnDataPdf" type="button" title="Ringkasan PDF real-time untuk KPP">PDF / Cetak</button>
         <a class="lbtn" id="btnCheck" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span id="btnCheckText">Cek Data</span></a>
         <a class="lbtn" id="btnData" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Buka tab Data</a>
       </div>
@@ -1031,6 +1057,16 @@ html:has(.loader:not(.off)){overflow:hidden}
     <div id="invPay"></div>
     <div id="invBody"></div>
     <div class="oacts mact"><button class="lbtn" id="invClose" type="button">Tutup</button></div>
+  </div>
+</div>
+
+<div class="modal" id="kppModal">
+  <div class="mcard">
+    <div id="kppBody"></div>
+    <div class="oacts mact">
+      <button class="lbtn" id="kppClose" type="button">Tutup</button>
+      <button class="lbtn2 primary" id="kppPrintBtn" type="button">Cetak / Simpan PDF</button>
+    </div>
   </div>
 </div>
 
@@ -1219,7 +1255,7 @@ html:has(.loader:not(.off)){overflow:hidden}
 <script>
 // ---------- constants ----------
 var SKI = { YEAR: 0, DATE: 1, LUNAS: 2, PAID: 3, AGE: 4, MKT: 5, CV: 6, SCHOOL: 7, TYPE: 8, JENIS: 9, ITEM: 10,
-  INV: 11, QTY: 12, UNIT: 13, INVOICE: 14, NET: 15, TAX: 16, CUT: 17, HPP: 18, MARGIN: 19, SOURCE: 20 };
+  INV: 11, QTY: 12, UNIT: 13, INVOICE: 14, NET: 15, TAX: 16, CUT: 17, HPP: 18, MARGIN: 19, SOURCE: 20, PPN: 21, PPH22: 22 };
 var SK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 var SK_YEAR_COLOR = { 2023: '#2a78d6', 2024: '#eb6834', 2025: '#1baf7a', 2026: '#eda100', 2027: '#e87ba4', 2022: '#008300' };
 var SK_BAR_COLOR = '#4a3aa7';
@@ -1239,9 +1275,41 @@ var SK_ICONS = {
 
 // ---------- state ----------
 var SKD = {
-  P: null, rows: [], groups: [], sel: {}, metric: 'invoice', tab: 'ringkasan', charts: {}, kpiShown: {},
+  P: null, rows: [], barangRows: [], royaltiRows: [], stream: 'barang', canRoyalti: false,
+  groups: [], sel: {}, metric: 'invoice', tab: 'ringkasan', charts: {}, kpiShown: {},
   school: { sort: 'value', dir: -1, q: '' }, ar: { sort: 'age', dir: -1, mode: 'unpaid' }, data: { page: 0, q: '' }, modal: { sort: 'hold', dir: -1 }, firstRender: true
 };
+function skStreamRows() {
+  if (!SKD.canRoyalti || SKD.stream === 'barang') return SKD.barangRows;
+  if (SKD.stream === 'royalti') return SKD.royaltiRows;
+  return SKD.barangRows.concat(SKD.royaltiRows);
+}
+function skIsRoyaltiRow(r) {
+  return /\broyalti\b/i.test(skDict('source', r[SKI.SOURCE]) || '');
+}
+function skSetStream(mode) {
+  if (!SKD.canRoyalti) mode = 'barang';
+  if (mode !== 'barang' && mode !== 'gabungan' && mode !== 'royalti') mode = 'barang';
+  SKD.stream = mode;
+  SKD.rows = skStreamRows();
+  skBuildGroups();
+  SKD.groups.forEach(function (g) {
+    var keep = {};
+    Object.keys(SKD.sel[g.key] || {}).forEach(function (k) {
+      if (g.values.indexOf(+k) >= 0) keep[k] = 1;
+    });
+    SKD.sel[g.key] = keep;
+  });
+  skRenderFilters();
+  skUpdateFoot();
+  skRender();
+}
+function skUpdateFoot() {
+  var p = SKD.P; if (!p) return;
+  var lbl = SKD.stream === 'gabungan' ? ' (Barang ' + skNum(SKD.barangRows.length) + ' + Royalti ' + skNum(SKD.royaltiRows.length) + ')'
+    : SKD.stream === 'royalti' ? ' (Royalti / Pinjam Bendera)' : '';
+  document.getElementById('footNotes').textContent = skNum(SKD.rows.length) + ' baris transaksi' + lbl + '. ' + p.notes + ' catatan data di tab Cek Data.';
+}
 
 // ---------- formatting ----------
 function skNum(v, d) { return Number(v).toLocaleString('id-ID', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -1382,7 +1450,11 @@ function skOnData(p) {
     return;
   }
   SKD.P = p;
-  SKD.rows = p.rows;
+  SKD.barangRows = p.rows || [];
+  SKD.royaltiRows = p.royaltiRows || [];
+  SKD.canRoyalti = p.access ? !!p.access.royalti : SKD.royaltiRows.length > 0;
+  if (!SKD.canRoyalti) SKD.stream = 'barang';
+  SKD.rows = skStreamRows();
   var firstTab = skAccess(p.access);
   if (firstTab === '') {
     skLoader(true, 'Belum ada bagian yang dibuka', 'Akun ' + who + ' sudah terdaftar, tetapi belum ada bagian dashboard yang dibuka. Minta Mas Firman mengisi kolom Tab di tab Akses Dashboard.');
@@ -1396,7 +1468,7 @@ function skOnData(p) {
   skBuildGroups();
   skRenderFilters();
   var y = {}, years;
-  p.rows.forEach(function (r) { y[r[SKI.YEAR]] = 1; });
+  SKD.rows.forEach(function (r) { y[r[SKI.YEAR]] = 1; });
   years = Object.keys(y).sort();
   document.getElementById('subtitle').textContent = (p.access && p.access.sales ? 'Penjualan ' + p.access.sales + ' saja' : 'Penjualan sekolah') +
     (years.length ? ' ' + years[0] + ' to ' + years[years.length - 1] : '');
@@ -1405,7 +1477,7 @@ function skOnData(p) {
   if (p.err2026) { banner.textContent = 'Data 2026 tidak bisa dibaca ulang (' + p.err2026 + '). Yang tampil adalah data 2026 terakhir yang tersimpan.'; banner.classList.add('on'); }
   else banner.classList.remove('on');
   document.getElementById('btnCheckText').textContent = 'Cek Data (' + p.notes + ')';
-  document.getElementById('footNotes').textContent = skNum(p.rows.length) + ' baris transaksi digabung dari 4 file. ' + p.notes + ' catatan data di tab Cek Data.';
+  skUpdateFoot();
   skRender();
   document.getElementById('page').classList.remove('dim');
   document.getElementById('btnRefresh').classList.remove('spin');
@@ -1448,6 +1520,21 @@ function skRenderFilters() {
   outer.textContent = '';
   var box = skEl('div', 'fgroups');
   outer.appendChild(box);
+  if (SKD.canRoyalti) {
+    var sw = skEl('div', 'kpp-stream');
+    sw.id = 'streamToggle';
+    sw.appendChild(skEl('span', 'flabel', 'Sumber'));
+    var sseg = skEl('div', 'seg');
+    [['barang', 'Barang'], ['gabungan', 'Gabungan'], ['royalti', 'Royalti']].forEach(function (m) {
+      var b = skEl('button', SKD.stream === m[0] ? 'on' : '', m[1]);
+      b.type = 'button';
+      b.setAttribute('data-stream', m[0]);
+      b.addEventListener('click', function () { skSetStream(m[0]); });
+      sseg.appendChild(b);
+    });
+    sw.appendChild(sseg);
+    box.appendChild(sw);
+  }
   SKD.groups.forEach(function (g) {
     if (g.values.length < 2 && g.key !== 'status') return;
     var wrap = skEl('div', 'fgroup');
@@ -1484,6 +1571,16 @@ function skRenderFilters() {
     seg.appendChild(b);
   });
   if (!SKD.inv) end.appendChild(seg);
+  if (SKD.canRoyalti) {
+    var bx = skEl('button', 'kpp-btn', 'Excel (.xlsx)'); bx.type = 'button'; bx.id = 'btnExportXlsx';
+    bx.title = 'Download laporan Excel real-time untuk KPP';
+    bx.addEventListener('click', skExportXlsx);
+    var bp = skEl('button', 'kpp-btn', 'PDF / Cetak'); bp.type = 'button'; bp.id = 'btnExportPdf';
+    bp.title = 'Lihat dan cetak ringkasan PDF real-time untuk KPP';
+    bp.addEventListener('click', skExportPdf);
+    end.appendChild(bx);
+    end.appendChild(bp);
+  }
   end.appendChild(reset);
   outer.appendChild(end);
 }
@@ -2236,12 +2333,16 @@ function skRenderData(rows) {
   var slice = list.slice(st.page * per, st.page * per + per);
   var table = document.getElementById('tblData');
   table.textContent = '';
-  skSortHead(table, [{ label: 'Tanggal' }, { label: 'Jenis' }, { label: 'Sekolah' }, { label: 'Item' }, { label: 'No. invoice' }, { label: 'Qty', num: true },
-    { label: 'Invoice', num: true }].concat(SKD.noCost ? [] : [{ label: 'Margin', num: true }]).concat([{ label: 'Status' }, { label: 'Sumber' }]), {}, function () {});
+  skSortHead(table, [{ label: 'Tanggal' }].concat(SKD.stream !== 'barang' ? [{ label: 'Lini' }] : []).concat([{ label: 'Jenis' }, { label: 'Sekolah' }, { label: 'Item' }, { label: 'No. invoice' }, { label: 'Qty', num: true },
+    { label: 'Invoice', num: true }]).concat(SKD.noCost ? [] : [{ label: 'Margin', num: true }]).concat([{ label: 'Status' }, { label: 'Sumber' }]), {}, function () {});
   var tb = skEl('tbody');
   slice.forEach(function (r) {
     var tr = skEl('tr');
     tr.appendChild(skEl('td', r[SKI.DATE] ? '' : 'muted', r[SKI.DATE] ? skDate(r[SKI.DATE]) : 'tanpa tanggal (' + r[SKI.YEAR] + ')'));
+    if (SKD.stream !== 'barang') {
+      var roy = skIsRoyaltiRow(r);
+      var tl = skEl('td'); tl.appendChild(skEl('span', 'tag ' + (roy ? 'ok' : ''), roy ? 'Royalti' : 'Barang')); tr.appendChild(tl);
+    }
     var ts = skEl('td'); ts.appendChild(skEl('span', 'tag', skDict('jenis', r[SKI.JENIS]))); tr.appendChild(ts);
     tr.appendChild(skEl('td', '', skDict('school', r[SKI.SCHOOL])));
     var it = skEl('td', '', skDict('item', r[SKI.ITEM])); it.title = skDict('item', r[SKI.ITEM]); tr.appendChild(it);
@@ -5368,6 +5469,240 @@ function skAxSample(today) {
   Array.prototype.forEach.call(document.querySelectorAll('#axSnSeg button'), function (b) {
     b.addEventListener('click', function () { SKAX.sn = b.getAttribute('data-sn'); redraw(); });
   });
+})();
+
+// ---------- Real-time KPP Excel (.xlsx) & PDF Export (11 Dec 2026) ----------
+var SKXLSX = (function () {
+  var crcT = (function () {
+    var t = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var c = i;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    var c = 0xffffffff;
+    for (var i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function encUtf8(s) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    var out = [], i = 0; s = unescape(encodeURIComponent(s));
+    for (; i < s.length; i++) out.push(s.charCodeAt(i));
+    return new Uint8Array(out);
+  }
+  function u16(v) { return [v & 255, (v >> 8) & 255]; }
+  function u32(v) { return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]; }
+  function xmlEsc(s) {
+    return String(s == null ? '' : s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function colName(idx) {
+    var s = '', n = idx + 1;
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function safeCellStr(v) {
+    var s = String(v == null ? '' : v);
+    return /^[=+\-@]/.test(s) ? "'" + s : s;
+  }
+  function sheetXml(rows) {
+    var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r] || [];
+      out.push('<row r="' + (r + 1) + '">');
+      for (var c = 0; c < row.length; c++) {
+        var v = row[c], ref = colName(c) + (r + 1);
+        if (v === null || v === undefined || v === '') continue;
+        if (typeof v === 'number' && isFinite(v)) {
+          out.push('<c r="' + ref + '"' + (r === 0 ? ' s="1"' : ' s="2"') + '><v>' + v + '</v></c>');
+        } else {
+          out.push('<c r="' + ref + '" t="inlineStr"' + (r === 0 ? ' s="1"' : '') + '><is><t>' + xmlEsc(safeCellStr(v)) + '</t></is></c>');
+        }
+      }
+      out.push('</row>');
+    }
+    out.push('</sheetData></worksheet>');
+    return out.join('');
+  }
+  function zip(files) {
+    var parts = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var nm = encUtf8(f.name), dt = encUtf8(f.data), cr = crc32(dt), sz = dt.length;
+      var lh = new Uint8Array([].concat([0x50, 0x4b, 0x03, 0x04], u16(20), u16(0), u16(0), u16(0), u16(0), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0)));
+      parts.push(lh, nm, dt);
+      var cd = new Uint8Array([].concat([0x50, 0x4b, 0x01, 0x02], u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(cr), u32(sz), u32(sz), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset)));
+      central.push(cd, nm);
+      offset += lh.length + nm.length + sz;
+    });
+    var cdSize = central.reduce(function (s, a) { return s + a.length; }, 0);
+    var eocd = new Uint8Array([].concat([0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
+    return new Blob(parts.concat(central, [eocd]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function buildBlob(sheets) {
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map(function (_, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') +
+      '</Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map(function (s, i) { return '<sheet name="' + xmlEsc(String(s.name || 'Sheet' + (i + 1)).slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') +
+      '</sheets></workbook>';
+    var wrels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map(function (_, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
+      '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>';
+    var files = [
+      { name: '[Content_Types].xml', data: ct },
+      { name: '_rels/.rels', data: rels },
+      { name: 'xl/workbook.xml', data: wb },
+      { name: 'xl/_rels/workbook.xml.rels', data: wrels },
+      { name: 'xl/styles.xml', data: styles }
+    ];
+    sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.rows || []) }); });
+    return zip(files);
+  }
+  function download(filename, sheets) {
+    var blob = buildBlob(sheets), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    return blob;
+  }
+  return { buildBlob: buildBlob, download: download };
+})();
+
+function skExportFilterLabel() {
+  var parts = ['Sumber: ' + ({ barang: 'Barang', gabungan: 'Gabungan (Barang + Royalti)', royalti: 'Royalti (Pinjam Bendera)' }[SKD.stream] || SKD.stream)];
+  SKD.groups.forEach(function (g) {
+    var ks = Object.keys(SKD.sel[g.key] || {});
+    if (ks.length) parts.push(g.label + ': ' + ks.map(function (k) { return g.name(+k); }).join(', '));
+  });
+  return parts.join(' | ');
+}
+
+function skKppSummary(rows) {
+  var byCv = {}, byMonth = {}, tot = { rows: 0, invoice: 0, net: 0, ppn: 0, pph22: 0, hpp: 0, margin: 0, bInv: 0, rInv: 0, bMar: 0, rMar: 0 };
+  (rows || []).forEach(function (r) {
+    var cv = skDict('cv', r[SKI.CV]) || '-', roy = skIsRoyaltiRow(r);
+    var ppn = +(r[SKI.PPN] || 0), pph22 = +(r[SKI.PPH22] || 0);
+    var ym = r[SKI.DATE] ? String(Math.floor(r[SKI.DATE] / 100)) : String(r[SKI.YEAR]) + '00';
+    tot.rows++; tot.invoice += r[SKI.INVOICE]; tot.net += r[SKI.NET]; tot.ppn += ppn; tot.pph22 += pph22; tot.hpp += r[SKI.HPP]; tot.margin += r[SKI.MARGIN];
+    if (roy) { tot.rInv += r[SKI.INVOICE]; tot.rMar += r[SKI.MARGIN]; } else { tot.bInv += r[SKI.INVOICE]; tot.bMar += r[SKI.MARGIN]; }
+    var c = byCv[cv] || (byCv[cv] = { cv: cv, rows: 0, invoice: 0, net: 0, ppn: 0, pph22: 0, hpp: 0, margin: 0, bInv: 0, rInv: 0 });
+    c.rows++; c.invoice += r[SKI.INVOICE]; c.net += r[SKI.NET]; c.ppn += ppn; c.pph22 += pph22; c.hpp += r[SKI.HPP]; c.margin += r[SKI.MARGIN];
+    if (roy) c.rInv += r[SKI.INVOICE]; else c.bInv += r[SKI.INVOICE];
+    var m = byMonth[ym] || (byMonth[ym] = { ym: ym, rows: 0, invoice: 0, net: 0, ppn: 0, pph22: 0, margin: 0 });
+    m.rows++; m.invoice += r[SKI.INVOICE]; m.net += r[SKI.NET]; m.ppn += ppn; m.pph22 += pph22; m.margin += r[SKI.MARGIN];
+  });
+  return {
+    tot: tot,
+    cvs: Object.keys(byCv).sort().map(function (k) { return byCv[k]; }),
+    months: Object.keys(byMonth).sort().map(function (k) { return byMonth[k]; })
+  };
+}
+
+function skExportXlsx() {
+  var rows = SKD.cur || SKD.rows || [], s = skKppSummary(rows);
+  var stamp = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '');
+  var sumRows = [
+    ['Laporan Real-Time Sadya Kersa (KPP)', skExportFilterLabel(), 'Dicetak: ' + new Date().toLocaleString('id-ID')],
+    [],
+    ['Rekap per CV', 'Baris', 'Invoice (Rp)', 'Net (Rp)', 'PPN (Rp)', 'PPh 22 (Rp)', 'HPP / Mitra (Rp)', 'Margin / Fee (Rp)', 'Barang (Rp)', 'Royalti (Rp)']
+  ];
+  s.cvs.forEach(function (c) {
+    sumRows.push([c.cv, c.rows, c.invoice, c.net, c.ppn, c.pph22, c.hpp, c.margin, c.bInv, c.rInv]);
+  });
+  sumRows.push(['TOTAL', s.tot.rows, s.tot.invoice, s.tot.net, s.tot.ppn, s.tot.pph22, s.tot.hpp, s.tot.margin, s.tot.bInv, s.tot.rInv]);
+  sumRows.push([], ['Rekap per Bulan', 'Baris', 'Invoice (Rp)', 'Net (Rp)', 'PPN (Rp)', 'PPh 22 (Rp)', 'Margin / Fee (Rp)']);
+  s.months.forEach(function (m) {
+    sumRows.push([m.ym.slice(0, 4) + '-' + m.ym.slice(4), m.rows, m.invoice, m.net, m.ppn, m.pph22, m.margin]);
+  });
+  var detRows = [['Lini', 'Tahun', 'Tanggal', 'Status', 'Tgl Lunas', 'Marketplace', 'CV', 'Sekolah', 'Tipe', 'Jenis', 'Item', 'No. Invoice', 'No. PO SIPLah', 'Qty', 'Satuan', 'Invoice (Rp)', 'Net (Rp)', 'PPN (Rp)', 'PPh 22 (Rp)', 'Pajak Total (Rp)', 'Potongan (Rp)', 'HPP / Mitra (Rp)', 'Margin / Fee (Rp)', 'Sumber']];
+  rows.forEach(function (r) {
+    var invNo = skDict('inv', r[SKI.INV]);
+    detRows.push([
+      skIsRoyaltiRow(r) ? 'Royalti' : 'Barang', r[SKI.YEAR], r[SKI.DATE] ? skDate(r[SKI.DATE]) : '', r[SKI.LUNAS] ? 'Lunas' : 'Belum',
+      r[SKI.PAID] ? skDate(r[SKI.PAID]) : '', skDict('mkt', r[SKI.MKT]), skDict('cv', r[SKI.CV]), skDict('school', r[SKI.SCHOOL]),
+      skDict('type', r[SKI.TYPE]), skDict('jenis', r[SKI.JENIS]), skDict('item', r[SKI.ITEM]), invNo, skInvPoOf(invNo),
+      r[SKI.QTY], skDict('unit', r[SKI.UNIT]), r[SKI.INVOICE], r[SKI.NET], +(r[SKI.PPN] || 0), +(r[SKI.PPH22] || 0),
+      r[SKI.TAX], r[SKI.CUT], r[SKI.HPP], r[SKI.MARGIN], skDict('source', r[SKI.SOURCE])
+    ]);
+  });
+  return SKXLSX.download('SadyaKersa-' + SKD.stream + '-' + stamp + '.xlsx', [
+    { name: 'Ringkasan KPP', rows: sumRows },
+    { name: 'Rincian Transaksi', rows: detRows }
+  ]);
+}
+
+function skExportPdf() {
+  var rows = SKD.cur || SKD.rows || [], s = skKppSummary(rows);
+  var body = document.getElementById('kppBody');
+  body.textContent = '';
+  var hd = skEl('div', 'kpp-print-head');
+  var hl = skEl('div');
+  hl.appendChild(skEl('h3', '', 'Laporan Penjualan & Royalti (KPP)'));
+  hl.appendChild(skEl('small', '', skExportFilterLabel()));
+  hd.appendChild(hl);
+  hd.appendChild(skEl('small', '', 'Real-time: ' + new Date().toLocaleString('id-ID')));
+  body.appendChild(hd);
+
+  var kpis = skEl('div', 'kpp-kpis');
+  [['Total Invoice', skRpFull(s.tot.invoice)], ['Total Net', skRpFull(s.tot.net)], ['PPN / PPh 22', skRpFull(s.tot.ppn) + ' / ' + skRpFull(s.tot.pph22)], ['Margin / Fee', skRpFull(s.tot.margin)]].forEach(function (k) {
+    var d = skEl('div', 'kpp-kpi');
+    d.appendChild(skEl('span', '', k[0]));
+    d.appendChild(skEl('b', '', k[1]));
+    kpis.appendChild(d);
+  });
+  body.appendChild(kpis);
+
+  function makeTbl(headers, dataRows) {
+    var t = skEl('table', 'kpp-tbl'), th = skEl('thead'), thr = skEl('tr');
+    headers.forEach(function (h, i) { thr.appendChild(skEl('th', i > 0 ? 'num' : '', h)); });
+    th.appendChild(thr); t.appendChild(th);
+    var tb = skEl('tbody');
+    dataRows.forEach(function (dr) {
+      var tr = skEl('tr');
+      dr.forEach(function (v, i) { tr.appendChild(skEl('td', i > 0 ? 'num' : '', v)); });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    return t;
+  }
+
+  body.appendChild(makeTbl(['CV', 'Baris', 'Invoice', 'Net', 'PPN', 'PPh 22', 'HPP / Mitra', 'Margin / Fee'],
+    s.cvs.map(function (c) { return [c.cv, skNum(c.rows), skRpFull(c.invoice), skRpFull(c.net), skRpFull(c.ppn), skRpFull(c.pph22), skRpFull(c.hpp), skRpFull(c.margin)]; })
+      .concat([['TOTAL', skNum(s.tot.rows), skRpFull(s.tot.invoice), skRpFull(s.tot.net), skRpFull(s.tot.ppn), skRpFull(s.tot.pph22), skRpFull(s.tot.hpp), skRpFull(s.tot.margin)]])));
+
+  body.appendChild(makeTbl(['Bulan', 'Baris', 'Invoice', 'Net', 'PPN', 'PPh 22', 'Margin / Fee'],
+    s.months.map(function (m) { return [m.ym.slice(0, 4) + '-' + m.ym.slice(4), skNum(m.rows), skRpFull(m.invoice), skRpFull(m.net), skRpFull(m.ppn), skRpFull(m.pph22), skRpFull(m.margin)]; })));
+
+  body.appendChild(skEl('div', 'kpp-note', 'Catatan: Transaksi Royalti (Pinjam Bendera) mencatat omzet bruto di SIPLah, potongan PPN & PPh 22 oleh bendaharawan sekolah, transfer ke mitra pelaksana (HPP/Mitra), serta fee/margin royalti yang diterima CV.'));
+  document.getElementById('kppModal').classList.add('on');
+}
+
+(function () {
+  var dx = document.getElementById('btnDataXlsx'), dp = document.getElementById('btnDataPdf');
+  if (dx) dx.addEventListener('click', skExportXlsx);
+  if (dp) dp.addEventListener('click', skExportPdf);
+  var kc = document.getElementById('kppClose'), kp = document.getElementById('kppPrintBtn'), km = document.getElementById('kppModal');
+  if (kc) kc.addEventListener('click', function () { km.classList.remove('on'); });
+  if (kp) kp.addEventListener('click', function () { window.print(); });
+  if (km) km.addEventListener('click', function (e) { if (e.target === km) km.classList.remove('on'); });
 })();
 
 skdGate();
